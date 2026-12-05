@@ -46,3 +46,16 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Checks: `python -B scripts/lint_harness.py`: **36 documents, 0 errors**. `git diff --check`: PASS (only Git line-ending notices).
 - Unverified: Full suite remains for Auditor; POSIX execution and real SWAT runs were not performed. One targeted test is skipped on Windows because its fake executable requires POSIX. Release documentation/version updates remain out of scope.
 - Long-term finding: Raw outputs retained for debugging are slot-local, not durable results; reuse/reseeding can overwrite them.
+
+## 2026-12-05 14:36 · Auditor (script/CI) · step 3/4
+- Done: Ran full Audit in `.wt/scen-cleanup-2` on `a9b9043`: scope check, code hygiene check (`try/except` core-boundary only, 0 `try/except` in tests, 0 `# noqa`/`# type: ignore` added, verb-first `snake_case`), `git diff --check`, `lint_harness.py`, and full pytest suite.
+- Files changed: 7 files in `git diff --stat main...HEAD` (`a9b9043`), strictly within allowed scope (no `.agents/memory/published/` or `.ua/` edits).
+- Checks:
+  - `python -B scripts/lint_harness.py` → `Harness lint: 36 documents, 0 errors.`
+  - `python -m pytest -q -p no:cacheprovider tests/test_scenarios.py tests/test_working_folder.py` → `61 passed, 1 skipped` (worker run)
+  - `python -m pytest tests/ -q -p no:cacheprovider` → `741 passed, 15 skipped, 14 warnings, 28 subtests passed in 248.83s` (exact arithmetic: 723 + 7 from `harn-4` + 11 new tests)
+  - `git diff --check main...HEAD` → empty (0 issues)
+- Decision: Audit PASS ALL; ready for `agy` `gemini-4-neon-high` independent review.
+- Blocked / question: none.
+- Long-term finding: none.
+- Previous commit: a9b9043
