@@ -23,18 +23,23 @@ space (`OSError: [Errno 28] No space left on device`).
 
 ## Decision
 
-Proposed follow-up for SpySWAT (`0.3.x`):
+Implemented for SpySWAT (`0.3.1` + follow-up `0.3.2` in `scen-cleanup-2`):
 
-1. Add a cleanup option on `ScenarioBatch.run()` (e.g. `cleanup: bool = True` or `"on_success"`) in
-   [spyswat/swat_calib/scenarios/batch.py](../../spyswat/swat_calib/scenarios/batch.py)
-   so `<working_dir>/_scenario_batch/<key>` is removed automatically once
-   `executor.shutdown(wait=True)` completes cleanly (at least when all jobs succeed, or
-   always after saving `summary.csv` and `metrics.csv` when `cleanup=True`).
-2. Keep worker folders untouched if the pool aborts mid-run via an exception before workers
+1. **`cleanup: bool = False` on `ScenarioBatch.run()`** in
+   [spyswat/swat_calib/scenarios/batch.py](../../spyswat/swat_calib/scenarios/batch.py):
+   default `False` keeps `<working_dir>/_scenario_batch/<key>` slots seeded for reuse;
+   passing `cleanup=True` removes the entire batch work folder after
+   `executor.shutdown(wait=True)` completes cleanly and `summary.csv`/`metrics.csv` are saved.
+2. **`cleanup_outputs: bool = True` on `ScenarioBatch.run()`**:
+   removes `output.*` and `watout.dat` inside each worker slot as soon as the job's series
+   is extracted (even when `cleanup=False`). Passing `cleanup_outputs=False` retains raw
+   SWAT output files (`output.std`, `output.hru`, etc.) until that slot is overwritten or
+   reseeded (note `cleanup=True` still removes the whole batch folder at batch end).
+3. **Keep worker folders untouched** if the pool aborts mid-run via an exception before workers
    exit, avoiding mid-read `forrtl` file errors.
-3. Also consider removing `output.hru` / `output.sub` inside `_worker_job()` once
-   `extract()` completes (or documenting `WorkingFolderManager.cleanup()`), since `ScenarioBatch`
-   only reads `output.rch`.
+4. **Explicit failure reporting:** failed `unlink` (other than `FileNotFoundError`) or `_rmtree`
+   calls surviving all retries log a `WARNING` and record the message in
+   `BatchResult.warnings` instead of failing silently.
 
 ## Risks and follow-up
 
