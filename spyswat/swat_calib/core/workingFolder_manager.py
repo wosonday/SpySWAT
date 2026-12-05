@@ -51,22 +51,31 @@ class WorkerResult:
 
 def _rmtree(path: Path, retries: int = 4, **kw) -> None:
     path = Path(path)
-    for attempt in range(max(1, retries)):
+    attempts = max(1, retries)
+    if not path.exists():
+        return
+    for attempt in range(attempts):
         if sys.version_info >= (3, 12):
             shutil.rmtree(path, onexc=_force_remove, **kw)
         else:
             shutil.rmtree(path, onerror=_force_remove, **kw)
-        if not path.exists() or attempt == retries - 1:
+        if not path.exists():
             return
-        time.sleep(0.2 * (attempt + 1))
+        if attempt < attempts - 1:
+            time.sleep(0.2 * (attempt + 1))
+    if path.exists():
+        logger.warning("Could not remove directory %s after %d attempt(s); files may still be locked.",
+                       path, attempts)
 
 
 def _force_remove(func, path, _):
     """onexc handler: unlock read-only files before retry (Windows PermissionError)."""
+    if func not in (os.unlink, os.rmdir, os.remove):
+        return
     try:
         os.chmod(path, stat.S_IWRITE)
         func(path)
-    except Exception:
+    except OSError:
         pass  # best-effort; rmtree continues with remaining files
 
 
@@ -420,7 +429,8 @@ class WorkingFolderManager:
     def cleanup(self) -> None:
         if self.working_dir.exists():
             _rmtree(self.working_dir)
-            logger.info(f"Cleaned up working dir: {self.working_dir}")
+            if not self.working_dir.exists():
+                logger.info(f"Cleaned up working dir: {self.working_dir}")
 
     @property
     def worker_dirs(self) -> List[Path]:

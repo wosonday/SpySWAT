@@ -933,6 +933,19 @@ def heavy_outputs_runner(worker_dir: str) -> None:
         Path(worker_dir, name).write_text("heavy\n")
 
 
+def test_run_retains_raw_outputs_when_cleanup_outputs_disabled(env, tmp_path):
+    proj = make_project(env, n=1)
+    out = ScenarioBatch(proj, tmp_path / "res").run(
+        [Scenario("base")], PARAMS[:1], outputs=OUTS,
+        runner=heavy_outputs_runner, cleanup=False, cleanup_outputs=False)
+    assert not out.failed
+    work_root = _work_root(env)
+    slot_dir = work_root / _batch_dirs(work_root)[0] / "TxInOut1"
+    for name in ("output.rch", "output.hru", "output.sub", "watout.dat"):
+        assert (slot_dir / name).is_file()
+    assert out.series("FLOW_OUTcms").shape == (731, 3)
+
+
 def test_extract_removes_heavy_outputs_and_cleanup_removes_work_dir(env, tmp_path):
     proj = make_project(env, n=1)
     work_root = _work_root(env)
@@ -954,3 +967,93 @@ def test_extract_removes_heavy_outputs_and_cleanup_removes_work_dir(env, tmp_pat
     assert (res_clean / "summary.csv").is_file()
     assert (res_clean / "series" / "base__p_none.csv").is_file()
 
+
+@pytest.mark.parametrize("vanish", [False, True])
+def test_extract_reports_cleanup_failures_but_ignores_vanished_files(
+        env, tmp_path, monkeypatch, caplog, vanish):
+    from spyswat.swat_calib.scenarios import batch as bmod
+    worker_dir = env[1]
+    heavy_outputs_runner(str(worker_dir))
+    series_dir = tmp_path / "series"
+    series_dir.mkdir()
+    target = worker_dir / "output.hru"
+    real_unlink = Path.unlink
+
+    def remove_output(path, *args, **kwargs):
+        if path == target:
+            if not vanish:
+                raise OSError("locked output")
+            real_unlink(path)
+        return real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", remove_output)
+    with caplog.at_level(logging.WARNING):
+        payload = bmod._extract_dispatch(
+            str(worker_dir), {str(worker_dir): ("base__p_none", False)},
+            OUTS, str(series_dir), None, ())
+    assert payload["n_rows"] == 731
+    assert (series_dir / payload["series_file"]).is_file()
+    if vanish:
+        assert payload["cleanup_warnings"] == []
+        assert "could not remove" not in caplog.text
+    else:
+        message = f"could not remove {target}: locked output"
+        assert payload["cleanup_warnings"] == [message]
+        assert message in caplog.text
+        assert target.exists()
+
+
+def test_run_records_cleanup_warning_without_failing_job(env, tmp_path, monkeypatch, caplog):
+    from concurrent.futures import ThreadPoolExecutor
+    from spyswat.swat_calib.scenarios import batch as bmod
+    monkeypatch.setattr(bmod.concurrent.futures, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(Logger, "_log_queue", None)
+    real_unlink = Path.unlink
+
+    def remove_output(path, *args, **kwargs):
+        if path.name == "output.hru":
+            raise OSError("locked output")
+        return real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", remove_output)
+    with caplog.at_level(logging.WARNING):
+        out = ScenarioBatch(make_project(env, n=1), tmp_path / "res").run(
+            [Scenario("base")], PARAMS[:1], outputs=OUTS, runner=heavy_outputs_runner)
+    assert not out.failed
+    assert len(out.warnings) == 1
+    assert "output.hru: locked output" in out.warnings[0]
+    assert out.warnings[0] in caplog.text
+
+
+@pytest.mark.skipif(os.name != "nt", reason="relies on Windows open-file locking")
+def test_run_records_queued_cleanup_warning_without_logging_twice(env, tmp_path, caplog):
+    with multiprocessing.get_context("spawn").Manager() as mgr:
+        log_queue = mgr.Queue(-1)
+        with caplog.at_level(logging.WARNING):
+            out = ScenarioBatch(make_project(env, n=1), tmp_path / "res").run(
+                [Scenario("base")], PARAMS[:1], outputs=OUTS,
+                runner=lock_runner, log_queue=log_queue)
+        messages = queued_messages(log_queue)
+    assert not out.failed
+    assert len(out.warnings) == 1
+    assert "output.rch" in out.warnings[0]
+    assert messages.count("[Scenarios] " + out.warnings[0]) == 1
+    assert out.warnings[0] not in caplog.text
+
+
+def test_run_records_warning_when_batch_folder_survives_cleanup(
+        env, tmp_path, monkeypatch, caplog):
+    from spyswat.swat_calib.scenarios import batch as bmod
+    from spyswat.swat_calib.core import workingFolder_manager as wfm
+    proj = make_project(env, n=1)
+    res_dir = tmp_path / "res"
+    batch = ScenarioBatch(proj, res_dir)
+    batch.run([Scenario("base")], PARAMS[:1], outputs=OUTS, runner=fake_runner)
+    monkeypatch.setattr(wfm.shutil, "rmtree", lambda *args, **kwargs: None)
+    monkeypatch.setattr(wfm.time, "sleep", lambda seconds: None)
+    with caplog.at_level(logging.WARNING):
+        out = batch.run([Scenario("base")], PARAMS[:1], outputs=OUTS, cleanup=True)
+    work_dir = Path(proj.working_folder) / WORK_SUBDIR / bmod._work_dir_key(res_dir)
+    assert out.results[0].status == "skipped"
+    assert out.warnings == [f"could not remove batch worker folder {work_dir}"]
+    assert "Could not remove directory" in caplog.text

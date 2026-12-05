@@ -37,3 +37,12 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Blocked / question: none.
 - Long-term finding: `verification-before-completion` is not installed in OpenCode on this machine; task briefs for OpenCode workers should specify `skills: tdd` and record the explicit verification playbook in `skill_refs:`.
 - Previous commit: d8fc6b3
+
+## 2026-12-05 · worker-mid · implementation and targeted verification
+- Done: Added documented `cleanup_outputs=True` keyword through batch dispatch; disabling it retains raw slot outputs until overwrite/reseed, while batch cleanup still removes the entire folder. Extraction cleanup failures now log and populate `BatchResult.warnings`; vanished files are ignored. Parent logging covers listener-less runs without duplicating queued warnings. Surviving batch folders are recorded as warnings.
+- Done: Directory removal now normalizes attempt counts, skips missing paths and final sleeps, warns on exhausted retries, ignores non-deletion callbacks, and only reports cleanup success after deletion.
+- Files changed: `spyswat/swat_calib/scenarios/batch.py`, `spyswat/swat_calib/core/workingFolder_manager.py`, `tests/test_scenarios.py`, `tests/test_working_folder.py`, `.agents/log/scen-cleanup-2.md`.
+- Checks: `python -m pytest -q -p no:cacheprovider tests/test_scenarios.py tests/test_working_folder.py`: retention RED 1 failed / 50 passed / 1 skipped; retention GREEN 51 passed / 1 skipped; cleanup-warning RED 8 failed / 52 passed / 1 skipped; final GREEN **61 passed / 1 skipped** (150.30s). Windows-only queued warning test verifies one worker message and no duplicate parent log. Added tests contain no try/except.
+- Checks: `python -B scripts/lint_harness.py`: **36 documents, 0 errors**. `git diff --check`: PASS (only Git line-ending notices).
+- Unverified: Full suite remains for Auditor; POSIX execution and real SWAT runs were not performed. One targeted test is skipped on Windows because its fake executable requires POSIX. Release documentation/version updates remain out of scope.
+- Long-term finding: Raw outputs retained for debugging are slot-local, not durable results; reuse/reseeding can overwrite them.

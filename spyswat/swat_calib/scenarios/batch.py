@@ -96,7 +96,7 @@ def _build_table(worker_dir: str, outputs: Dict[str, List[int]]) -> pd.DataFrame
 
 def _extract_dispatch(worker_dir: str, jobs: Dict[str, str], outputs: Dict[str, List[int]],
                       series_dir: str, observed: Optional[dict],
-                      metrics: Tuple[str, ...]) -> dict:
+                      metrics: Tuple[str, ...], cleanup_outputs: bool = True) -> dict:
     job_id, evaluate = jobs[str(worker_dir)]
     table = _build_table(worker_dir, outputs)
     fname = f"{job_id}.csv"
@@ -126,14 +126,19 @@ def _extract_dispatch(worker_dir: str, jobs: Dict[str, str], outputs: Dict[str, 
         evaluated = bool(rows)
         if not evaluated:
             note = "no overlap with observations"
-    for p in Path(worker_dir).iterdir():
-        if p.is_file() and (p.name.startswith("output.") or p.name == "watout.dat"):
-            try:
-                p.unlink()
-            except OSError:
-                pass
+    cleanup_warnings: List[str] = []
+    if cleanup_outputs:
+        for p in Path(worker_dir).iterdir():
+            if p.is_file() and (p.name.startswith("output.") or p.name == "watout.dat"):
+                try:
+                    p.unlink(missing_ok=True)
+                except OSError as exc:
+                    msg = f"could not remove {p}: {exc}"
+                    cleanup_warnings.append(msg)
+                    logger.warning("[Scenarios] %s", msg)
     return {"n_rows": int(len(table)), "series_file": fname, "metrics": rows,
-            "evaluated": evaluated, "eval_note": note}
+            "evaluated": evaluated, "eval_note": note,
+            "cleanup_warnings": cleanup_warnings}
 
 
 def _seed_and_run(slot_dir: str, base_dir: str, reseed: bool, swat_exe: str,
@@ -370,7 +375,8 @@ class ScenarioBatch:
             observed: Optional[Dict[Tuple[str, int], pd.Series]] = None,
             metrics: Sequence[str] = ("nse", "kge", "pbias"),
             resume: bool = True, timeout_s: Optional[float] = None,
-            runner=None, log_queue=None, cleanup: bool = False) -> BatchResult:
+            runner=None, log_queue=None, cleanup: bool = False,
+            cleanup_outputs: bool = True) -> BatchResult:
         """
         Args:
             outputs:  {variable: [reach ids]} read from output.rch.
@@ -390,7 +396,13 @@ class ScenarioBatch:
                       ``Logger._log_queue`` when a listener is already running. No
                       listener is started here: the caller owns its lifetime.
             cleanup:  remove this batch's worker folder under ``_scenario_batch`` after
-                      the batch completes normally (default ``False`` keeps slots for reuse).
+                      the batch completes normally, including any retained raw outputs
+                      (default ``False`` keeps slots for reuse).
+            cleanup_outputs: delete ``output.*`` and ``watout.dat`` per worker slot after
+                      extracting the series, even when ``cleanup=False`` (default ``True``).
+                      ``False`` retains raw outputs such as ``output.std`` / ``output.hru``
+                      for debugging only until that slot is overwritten or reseeded;
+                      ``cleanup=True`` still removes the whole batch folder at batch end.
         """
         if multiprocessing.parent_process() is not None:
             raise RuntimeError(
@@ -555,6 +567,10 @@ class ScenarioBatch:
         def _record_success(j: Job, w: WorkerResult) -> None:
             nonlocal done, metrics_df
             p = w.payload
+            for msg in p.get("cleanup_warnings", ()):
+                warns.append(msg)
+                if log_q is None:
+                    logger.warning("[Scenarios] %s", msg)
             sf = series_dir / f"{j.job_id}.csv"
             rr = RunResult(j.job_id, j.scenario.name, j.param_set.name, "ok",
                            None, float(w.duration_s), int(p["n_rows"]), str(sf),
@@ -637,7 +653,7 @@ class ScenarioBatch:
                         jobs={slot_dir: (j.job_id, j.scenario.evaluate)},
                         outputs=outs, series_dir=str(series_dir),
                         observed=(obs_payload if j.scenario.evaluate else None),
-                        metrics=tuple(metrics))
+                        metrics=tuple(metrics), cleanup_outputs=cleanup_outputs)
                     prepare = partial(
                         _prepare_dispatch,
                         cio_by_dir={slot_dir: j.scenario.cio} if j.scenario.cio else {})
@@ -745,6 +761,8 @@ class ScenarioBatch:
         save(final=True)
         if cleanup and work_dir.exists():
             _rmtree(work_dir)
+            if work_dir.exists():
+                warns.append(f"could not remove batch worker folder {work_dir}")
         ordered = [results[j.job_id] for j in jobs]
         ids = [r.job_id for r in ordered]
         out_summary = pd.DataFrame(

@@ -4,6 +4,7 @@ Tests for WorkingFolderManager / worker jobs (no SWAT executable needed: fake ru
 The helpers defined here (synthetic TxtInOut, fake runners, parameter file) are
 reused by tests/test_run.py and tests/test_calib_manager.py.
 """
+import logging
 import multiprocessing
 import os
 import stat
@@ -370,3 +371,45 @@ def test_param_exts_ignores_extensionless_entries(tmp_path):
     param.write_text(PARAM_TXT + "BARE_PARAM  1  1  16  3  0.0  1.0\n")
     assert wfm._param_exts(str(param)) == [".gw", ".hru", ".mgt"]
 
+
+@pytest.mark.parametrize("retries", [0, 2])
+def test_remove_tree_warns_after_exhausting_attempts(tmp_path, monkeypatch, caplog, retries):
+    path = tmp_path / "locked"
+    path.mkdir()
+    calls, sleeps = [], []
+    monkeypatch.setattr(wfm.shutil, "rmtree", lambda *args, **kwargs: calls.append(args[0]))
+    monkeypatch.setattr(wfm.time, "sleep", sleeps.append)
+    with caplog.at_level(logging.WARNING):
+        wfm._rmtree(path, retries=retries)
+    assert calls == [path] * max(1, retries)
+    assert sleeps == ([0.2] if retries == 2 else [])
+    assert f"after {max(1, retries)} attempt(s)" in caplog.text
+
+
+def test_remove_tree_succeeds_without_warning_and_ignores_missing_path(tmp_path, caplog):
+    path = tmp_path / "removed"
+    path.mkdir()
+    with caplog.at_level(logging.WARNING):
+        wfm._rmtree(path)
+        wfm._rmtree(path)
+    assert not path.exists()
+    assert not caplog.records
+
+
+def test_force_remove_ignores_non_deletion_callback(tmp_path, monkeypatch):
+    path = tmp_path / "untouched"
+    path.write_text("keep")
+    calls = []
+    monkeypatch.setattr(wfm.os, "chmod", lambda *args: calls.append(args))
+    wfm._force_remove(os.open, str(path), None)
+    assert calls == []
+    assert path.read_text() == "keep"
+
+
+def test_cleanup_does_not_claim_success_when_directory_remains(env, monkeypatch, caplog):
+    wf = make_wf(env)
+    monkeypatch.setattr(wfm, "_rmtree", lambda path: None)
+    with caplog.at_level(logging.INFO):
+        wf.cleanup()
+    assert wf.working_dir.exists()
+    assert "Cleaned up" not in caplog.text
