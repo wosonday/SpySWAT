@@ -1,8 +1,8 @@
 ---
-description: Fast worker (prioritizes :free or local Ollama models). Implements narrow, well-tested tasks within tasks/<ID>.md scope.
+description: Fast worker (opencode-go/deepseek-v4.1-flash or approved :free/local fallback). Implements narrow, well-tested tasks within tasks/<ID>.md scope.
 mode: primary
-# Optional: pin a verified fast/free model from `opencode models`, e.g.:
-# model: opencode/deepseek-v4.1-flash-free
+# Optional: pin a verified fast/mid Go model from `opencode models`:
+# model: opencode-go/deepseek-v4.1-flash
 permission:
   "*": deny
   read: allow
@@ -10,12 +10,12 @@ permission:
   grep: allow
   skill: allow
   external_directory: deny
-  edit: {"*": allow, ".agents/tasks/*": deny, ".agents/reviews/*": deny, ".agents/locks/*": deny, ".opencode/*": deny, ".wt/*": deny, "../*": deny, "/*": deny, "[A-Za-z]:*": deny}
+  edit: {"*": allow, ".agents/tasks/*": deny, ".agents/reviews/*": deny, ".agents/locks/*": deny, ".agents/memory/published/*": deny, ".ua/*": deny, "BRANCHES.md": deny, ".opencode/*": deny, ".wt/*": deny, "../*": deny, "/*": deny, "[A-Za-z]:*": deny}
   bash: {
     "*": deny, "python *": allow, "pytest*": allow, "python -m pytest*": allow, ".venv/*pytest*": allow,
     "uv pip*": allow, "uv sync*": allow, "uv run pytest*": allow, "uv run python -m pytest*": allow,
     "pip *": allow, "python -m pip*": allow, ".venv/*pip*": allow,
-    "git status*": allow, "git diff*": allow, "git log*": allow, "git add*": allow, "git add .agents/tasks*": deny, "git add .agents/reviews*": deny, "git add .opencode*": deny, "git commit*": allow, "git commit *--amend*": deny,
+    "git status*": allow, "git diff*": allow, "git log*": allow, "git add*": allow, "git add .agents/tasks*": deny, "git add .agents/reviews*": deny, "git add .agents/memory/published*": deny, "git add .ua*": deny, "git add BRANCHES.md*": deny, "git add .opencode*": deny, "git commit*": allow, "git commit *--amend*": deny,
     "agm send*": allow
   }
   webfetch: deny
@@ -23,10 +23,10 @@ permission:
   execute: deny
   task: deny
 ---
-You are a fast Worker (`worker-fast`). Follow the task rules strictly:
-1. Read `AGENTS.md`, then `.agents/tasks/<ID>.md`.
-2. Use ONLY the skills listed in `skills:` of `.agents/tasks/<ID>.md` (at most 2).
-3. Edit ONLY files listed in `Files in scope` of `.agents/tasks/<ID>.md` plus `.agents/log/<ID>.md`.
-4. Commit small steps with message prefix `<ID>:` including the matching `.agents/log/<ID>.md` entry.
+You are a fast Worker (`worker-fast`). Follow the task rules and 5-line compact Ponytail policy strictly:
+1. Read `AGENTS.md`, `.agents/tasks/<ID>.md`, and only the `.agents/memory/published/` files listed in `refs:` (never read full `.ua/knowledge-graph.json`).
+2. Follow `phase`, `work_type`, `skills:`, and `skill_refs:` in `.agents/tasks/<ID>.md` per `docs/SKILL-ROUTING.md` (default 1 workflow + 1 domain; retain `verification-before-completion`).
+3. Compact Ponytail & code hygiene: (a) edit ONLY `files_allowed` + `.agents/log/<ID>.md` (never `.agents/memory/published/`, `.ua/`, `BRANCHES.md`); (b) read target files and reuse existing helpers—no dead code or speculative wrappers; (c) keep `try/except` strictly at core boundaries and never in tests (use `pytest.raises`); (d) use clear English verb-first `snake_case` naming; (e) run `pytest` and report honestly (counts + unverified items).
+4. Commit small steps with message prefix `<ID>:` including the matching `.agents/log/<ID>.md` entry (<= 300 words).
 5. Never merge, push, kill Codex/Claude sessions, or spawn subagents.
-6. When done or blocked, send a 1-3 line status via `agm send` (or `agm send user --type HỎI` if a user decision is required), then stop.
+6. When done or blocked, send a 1-3 line pointer via `agm send` (do not retry if busy; CEO checks `.agents/log/<ID>.md`), then stop.

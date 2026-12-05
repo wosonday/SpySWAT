@@ -1,6 +1,6 @@
 # Điều phối nền với herdr-core và `agm` (`agmag`), quy tắc tin nhắn và Understand-Anything (`.ua/`)
 
-Tài liệu hạ tầng bổ sung cho [AGENTS-TUTORIAL.md](AGENTS-TUTORIAL.md) (v4.0) và [BOT-CEO.md](BOT-CEO.md). Phạm vi: (1) dùng **`agm` (`agmag` v0.4.0)** đứng trên `hc` (`herdr-core`) để chạy nền, giao việc, đo token/quota, xoay vòng, ghi `BRANCHES.md` có khóa (`agm branch`) và MCP server cho quản lý/duyệt (`agm mcp`; chi tiết [docs/AGM-0.4.0-GUIDE.md](docs/AGM-0.4.0-GUIDE.md)); (2) tin nhắn ngắn & hộp thư; (3) thiết lập **Understand-Anything (`.ua/`)**, kiểm soát quyền ghi Shared Memory và **Ponytail** trên từng template.
+Tài liệu hạ tầng bổ sung cho [AGENTS-TUTORIAL.md](AGENTS-TUTORIAL.md) (v4.0) và [BOT-CEO.md](BOT-CEO.md). Phạm vi: (1) dùng **`agm` (`agmag` v0.7.0)** đứng trên `hc` (`herdr-core`) để chạy nền, giao việc, đo token/quota, xoay vòng, ghi `BRANCHES.md` có khóa (`agm branch`), MCP server cho quản lý/duyệt kèm `resources` `skill://` và lọc theo vai (`agm mcp`; chi tiết [docs/AGM-0.4.0-GUIDE.md](docs/AGM-0.4.0-GUIDE.md)), engine workflow `agm workflow`, và kiểm sức khoẻ trước spawn (`agm sys --check`); (2) tin nhắn ngắn & hộp thư; (3) thiết lập **Understand-Anything (`.ua/`)**, kiểm soát quyền ghi Shared Memory và **Ponytail** trên từng template.
 
 ---
 
@@ -11,7 +11,7 @@ Tài liệu hạ tầng bổ sung cho [AGENTS-TUTORIAL.md](AGENTS-TUTORIAL.md) (
 | Thành phần | Đảm nhận | Lệnh chính |
 |---|---|---|
 | **`hc` (`herdr-core`)** | Chạy nền terminal, đọc màn hình, gõ phím, phát `hc events --json`, đặt `HC_TERMINAL_ID` | `hc run`, `hc read`, `hc attach`, `hc ls`, `hc server start\|status` |
-| **`agm` (`agmag` v0.4.0)** | Theo dõi `hc events`, đo token & hạn mức (Claude, Codex, `agy`, **OpenCode Go** `5h`/`7d`/`mo`), hộp thư, `agm send`, `max_workers`, ngân sách, xoay vòng phiên, khóa ghi `BRANCHES.md`, MCP stdio 7 tool & bảo vệ không tự kill Claude/Codex | `agm daemon`, `agm tui`, `agm spawn`, `agm send`, `agm inbox`, `agm reply`, `agm quota --refresh`, `agm manage`, `agm rotate`, `agm cleanup`, `agm budget`, `agm policy`, `agm hook`, `agm branch get\|set`, `agm mcp` |
+| **`agm` (`agmag` v0.7.0)** | Theo dõi `hc events`, đo token & hạn mức (Claude, Codex, `agy`, **OpenCode Go** `5h`/`7d`/`mo`), hộp thư, `agm send`, `max_workers`, ngân sách (kể cả chặn provider), xoay vòng phiên, khóa ghi `BRANCHES.md`, engine workflow bền vững, MCP stdio 10 tool + `resources` `skill://` + lọc theo vai, kiểm sức khoẻ trước spawn & bảo vệ không tự kill Claude/Codex | `agm daemon`, `agm tui`, `agm spawn [--ignore-health]`, `agm send`, `agm inbox`, `agm reply`, `agm quota --refresh`, `agm manage`, `agm rotate`, `agm cleanup`, `agm budget`, `agm policy`, `agm approval`, `agm hook`, `agm branch get\|set`, `agm workflow submit\|ls\|show\|resume\|cancel`, `agm skills ls\|resolve`, `agm sys --check`, `agm log --grep`, `agm mcp [--role]` |
 | **Wrapper worktree (tùy chọn)** | Tạo `git worktree`, đọc `tier:` / `skills:` dạng CSV trong `.agents/tasks/<ID>.md`, gọi `agm spawn`; chọn skill theo giai đoạn, không chặn cứng ở 2 | `dispatch.sh`, `cleanup-wt.sh` |
 
 **Lưu ý đo lường:** `agm cost --by model` tách tự động OpenCode theo `provider/id` (`opencode-go/deepseek-v4-pro`, `openai/gpt-6.1-sol`, `nvidia-kimi/moonshotai/kimi-k3.1-pro`). Cột **USD** là giá trị quy đổi theo giá API niêm yết (`assets/prices.toml`); chi phí API thực trả nằm ở `billed (API)` của `agm cost --summary`. Cài `agm` bằng `cargo install --path .` (dữ liệu mặc định tại `~/.agmag/`, đổi qua `AGM_HOME`).
@@ -49,8 +49,10 @@ context_window = 475000
 [policy]
 max_workers = 3                 # trần thợ (agm.role=worker) chạy đồng thời
 manager = "ceo-platform"        # terminal nhận cảnh báo (codex-mgr nếu 1 luồng)
-ctx_warn = 50                   # cảnh báo chung; không phải hạn mức dùng gói
-ctx_rotate = 70                 # fallback chung/workers; CEO/Codex High tự yêu cầu sớm theo policy riêng
+ctx_warn = 50                   # cảnh báo cho thợ OpenCode/app khác; không phải hạn mức dùng gói
+ctx_rotate = 70                 # xoay vòng thợ OpenCode/app khác
+interactive_ctx_warn = 40       # cảnh báo cho phiên Claude Code/Codex
+interactive_ctx_rotate = 50     # daemon xoay vòng phiên Claude Code/Codex đã `agm manage`
 handoff_timeout_min = 10
 link_timeout_min = 5
 stats_months = 4
@@ -90,13 +92,13 @@ Trên Windows, `hc run <template>` có thể lỗi `cannot start "sh"`; `agm` t�
 
 Các mẫu dưới đây dùng [Skill Routing](docs/SKILL-ROUTING.md): một workflow + một domain là mặc định; thêm skill đúng giai đoạn khi cần và luôn giữ verification. Đây là mẫu tài liệu; cập nhật chúng không tự sửa template đang cài trên máy hay cài skill cho mọi CLI.
 
-**Ngữ cảnh CEO/Codex High:** theo [Context Rotation](docs/CONTEXT-ROTATION.md), phiên đã managed tự gọi `agm rotate <terminal-của-mình>` ở 50%, dự trữ đến 55% chỉ để bàn giao; task dài thường chọn 40% (35–45%) hoặc thấp hơn khi có dự báo cụ thể. Không đổi `ctx_rotate` chung chỉ để đạt ngưỡng theo vai; `agm 0.4.0` chưa có cấu hình ngưỡng riêng hoặc flag `manage` cho việc đó. Trước khi giao lại phải giữ task đang chạy và quyền đã duyệt trong handoff.
+**Ngữ cảnh CEO/Codex High:** theo [Context Rotation](docs/CONTEXT-ROTATION.md), phiên đã managed tự gọi `agm rotate <terminal-của-mình>` ở 50%, dự trữ đến 55% chỉ để bàn giao; task dài thường chọn 40% (35–45%) hoặc thấp hơn khi có dự báo cụ thể. Daemon cũng tự xoay vòng mọi phiên Claude Code/Codex đã managed ở `interactive_ctx_rotate` (mặc định 50%), nên mốc 40% là việc phiên tự chủ động; không đổi `ctx_rotate` chung (dành cho thợ OpenCode) để đạt ngưỡng theo vai. Trước khi giao lại phải giữ task đang chạy và quyền đã duyệt trong handoff.
 
 > **Quy tắc `agm` nhúng vào `AGENTS.md` / `CLAUDE.md`:**
 > - Gửi tin ngắn (1–3 dòng, không truyền lịch sử hội thoại): `agm send <terminal> --type GIAO|BÁO CÁO|LỖI|HỎI|CHẶN|ĐẠT|CHƯA ĐẠT --task <ID> "<tóm tắt; xem tệp>"` (nhận cả mã tiếng Anh `ASSIGN|REPORT|ERROR|QUESTION|BLOCKED|PASS|FAIL`)
 > - Cần người dùng quyết định: `agm send user --type HỎI --task <ID> "<câu hỏi>"`
 > - Không dùng `agm kill` với Claude/Codex. Không sửa `.agents/memory/published/` hay `.ua/` trừ Claude CEO.
-> - Ghi `BRANCHES.md` chỉ qua `agm branch set` / `agm_branch_update`. Chỉ gắn MCP `agm` (`command: ["agm", "mcp"]`) cho profile quản lý/duyệt, không cho `worker-*`.
+> - Ghi `BRANCHES.md` chỉ qua `agm branch set` / `agm_branch_update`. Profile quản lý/review mount `agm mcp` đầy đủ; thợ có thể mount `agm mcp --role worker` (chỉ `agm_send`, `agm_quota`, `agm_branch_get` + `resources/*`, không spawn/ghi `BRANCHES.md`).
 
 **1) `worker-fast.md` / `worker-mid.md` / `worker-strong.md` (OpenCode Workers — Ponytail rút gọn):**
 
@@ -305,7 +307,7 @@ fi
 
 ### 3.3. Checklist kiểm tra nhanh trước khi vận hành nền
 
-1. `agm --version` (`0.4.0`), `hc --version`, `agm quota --refresh`, `agm cost --by source` hoạt động bình thường.
+1. `agm --version` (`0.7.0`), `hc --version`, `agm quota --refresh`, `agm cost --by source`, `agm sys --check` hoạt động bình thường.
 2. Cài xong **Understand-Anything** và đã có `.ua/knowledge-graph.json` cho repo chính.
 3. Cài **Ponytail** đúng mức (Claude CEO `lite`/`off`; Codex & Agy `full`; Workers dùng template rút gọn; không bật `ultra` mặc định).
 4. Kiểm thử 1 vòng đầy đủ với ID viết thường `test-1`: `dispatch.sh test-1` → Audit (gồm guard quyền ghi) → Reviewer → `docs-light` → `copilot-git` merge đúng SHA → `cleanup-wt.sh`.

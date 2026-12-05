@@ -8,4 +8,5 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Checks: `pytest tests/ -q` → N passed / M skipped / 0 failed
 - Decision: ... (reason)
 - Blocked / question: ...
+- Long-term finding: none | <reusable decision/invariant/gotcha for CEO triage>
 - Previous commit: <short hash>

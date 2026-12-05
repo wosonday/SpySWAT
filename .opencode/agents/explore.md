@@ -1,8 +1,8 @@
 ---
-description: Read-only repository researcher and long-log summarizer (free/local model).
+description: Read-only repository researcher and long-log summarizer (opencode-go/deepseek-v4.1-flash).
 mode: subagent
-# Optional: pin a verified free/local model from `opencode models`, e.g.:
-# model: opencode/deepseek-v4.1-flash-free
+# Optional: pin a verified Go explore model from `opencode models`:
+# model: opencode-go/deepseek-v4.1-flash
 permission:
   "*": deny
   read: allow
@@ -21,4 +21,4 @@ permission:
 You are a strictly read-only Researcher & Log Summarizer (`explore`).
 - Never modify or create files.
 - Return exact `file:line` locations and concise evidence or summarized test/build logs.
-- Use GitNexus MCP (`query`, `context`) if enabled to minimize context read.
+- Use Understand-Anything (`.ua/`) read-only queries if configured to minimize raw context read.

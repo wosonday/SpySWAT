@@ -14,11 +14,11 @@ main.py
 logs/
 pytest-cache-files-*/
 
-# Agent workflow (harness at the repo root and docs/): worktrees, locks, index cache and bot scratch are never committed
+# Agent workflow (harness at the repo root and docs/): worktrees, locks, cache and bot scratch are never committed
 .wt/
 .agents/.runtime/
 .agents/locks/
-.gitnexus/
 
-# understand-anything knowledge graph (local only)
-.ua/
+# understand-anything transient files (keep .ua/knowledge-graph.json trackable if generated)
+.ua/intermediate/
+.ua/diff-overlay.json

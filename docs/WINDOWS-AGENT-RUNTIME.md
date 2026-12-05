@@ -16,6 +16,11 @@ Field notes from one full single-lane batch (two parallel DeepSeek workers, one 
 - Every permission at `ask` level is auto-rejected, including compound commands such as `cd X && git status` that do not match the allowlist. Briefs must say: one plain command per call, from the worktree root, only allowlisted commands.
 - Consequences seen in practice: workers cannot `git rebase` (route rebases to `copilot-git`), cannot use the `hc send` fallback, and cannot report to a CEO terminal that is busy (`agm send` fails with `status_mismatch: <t> is working, not idle`). The CEO therefore watches worker state and reads `.agents/log/<ID>.md`; briefs tell workers not to retry `agm send`.
 - Skill names differ per tool: OpenCode exposes `tdd`, not `test-driven-development`. Write the tool's own skill names into `skills:`.
+- **PowerShell stdin hang & `--standalone` (verified 2026-11-26 on `opencode 2.4.2`):** calling `opencode run ...` directly from PowerShell scripts can hang waiting on stdin. Pipe empty stdin and pass `--standalone` (`$null | opencode run --standalone ...`) so it executes immediately with a private server instead of reusing a potentially stale background `opencode service`.
+- **Switching two OpenAI accounts (`opencode auth switch openai "<label>"`):** verified across 3 sequential turns (`"OpenAI 2"` → `"OpenAI"` → `"OpenAI 2"`) on the same session (`-c`), preserving conversation context across switches. Keep these constraints in mind:
+  - `opencode auth list` does not show which credential is active (both show `stored`), so confirm the active target by running `opencode auth switch` explicitly before the run.
+  - The switch updates the active credential in `opencode.db` globally across the machine, not per terminal/worktree—never switch while a parallel OpenCode session depends on the other OpenAI account.
+  - OpenCode CLI has no automatic `429`/quota failover, and switching mid-session inside an already-open TUI or shared background `opencode service` has not been verified.
 
 ## 3. Read-Only Boundary for OpenCode Agents
 
@@ -44,6 +49,8 @@ Verified by asking each agent, without calling any tool, for its exact tool list
 - A pattern that worked for a rebase with a known conflict: `--allow-tool='shell(git:*)'` plus explicit denies (`push`, `merge`, `reset`, `branch`, `tag`, `worktree`, `checkout`, `switch`, `clean`, `stash`), `--allow-tool='write(<the one conflicted file>)'` and `--add-dir` for the brief. Deny rules win over every allow.
 - `shell(python:*)` allows any Python. When `Write-Output` was denied, Copilot re-printed a pytest summary with `python -c "print(...)"`. A re-printed line is not evidence: confirm that the real pytest step ran, or re-run it.
 - Git `LF will be replaced by CRLF` warnings are normal on Windows; tell Copilot so, or a "stop on unexpected output" brief halts after the first commit.
+- **One git command per shell call (verified 2026-11-30).** Copilot otherwise bundles the checks into one PowerShell script, which per-command allow rules deny; the merge is refused and `main` stays untouched.
+- **Read-only review runs:** allow only the read commands (`--allow-tool 'shell(git diff)'`, `shell(git log)`, `shell(git show)`) and add `--deny-tool write`. Ask for every Blocker/Major finding in one pass and point the reviewer at `docs/reviews/` so fixed or accepted items are not re-reported.
 
 ## 6. Parallel Branches on the Same Module
 
@@ -76,3 +83,15 @@ Lessons from a larger single-lane batch (twelve task branches, up to three paral
 - **Long log summaries:** `nvidia-mistral/mistralai/mistral-large-4-1t-a52b` returned usable summaries of long test and review logs when the log text was inlined in the prompt. Nemotron and Kimi timed out on the same long prompts. Keep the default-deny agent of section 3 and the `status: open | resolved | unknown` rule of section 8.
 - **Quota exhaustion mid-task:** the Go 5 h window ran out once with a worker half way; the worker stopped with uncommitted edits. Continue with `agy` Hydrogen in `accept-edits` mode ([agy guide](AGY-GEMINI-OPUS.md#16-hydrogen-as-a-fallback-editor)) after checking `git status` in the worktree.
 - **Auto-mode guards in Claude Code** block `git push`, branch deletion, some `git worktree remove` forms and `agy --dangerously-skip-permissions`. Do not work around them: ask the user, who can run the command with the `!` prefix.
+
+## 10. `gemini-api` CLI on Windows
+
+- **Persistent `GEMINI_API_KEY`:** Store via `[System.Environment]::SetEnvironmentVariable("GEMINI_API_KEY", "<YOUR_GEMINI_API_KEY>", "User")` (or `gemini-api configure`) and reopen terminals so spawned agents/scripts inherit it. Never commit keys into repo files or `.agents/`.
+- **Non-interactive execution:** Always pass `--no-interactive` in scripts and agent calls so `gemini-api` never blocks on TTY prompts; use `--dry-run` to validate requests without spending quota and `--output-format json` / `--jq` (or `--agent-mode`) for machine parsing.
+- **20 MB inline limit:** `gemini-api analyze` / `transcribe` keep inline `--input` requests under 20 MB (base64 included, ~14 MB media); upload larger files first with `gemini-api files upload <path>` and pass `-i files/<id>`.
+- **Separate pool & data safety:** `gemini-api` uses `GEMINI_API_KEY` quota (independent of `agy`), and AI Studio free-tier keys allow human review—never pass `.env*` secrets or proprietary/customer data unless using a paid/billing-enabled project. See [GEMINI-API-CLI.md](GEMINI-API-CLI.md).
+
+## 11. Third Batch (2026-11-30): Sandbox and Sleep Failures
+
+- `codex exec -s workspace-write` launched from a background shell could not start any process (`CryptUnprotectData failed`); running it with `--dangerously-bypass-approvals-and-sandbox` needs the user's approval.
+- Modern Standby during `cargo test` makes timeout tests fail with huge elapsed times. Check Kernel-Power events 506/507 and keep the machine awake with `SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED)`; in PowerShell pass decimal `[uint32]2147483649` because hex `0x80000001` is a negative Int32 and the call fails.

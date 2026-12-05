@@ -4,6 +4,7 @@ Antigravity CLI (`agy`) absorbs **architecture offloading, technical advising, h
 
 > **General `agy` rules:**
 > - Check available models for your signed-in Google account with `agy models`.
+> - **`agy` vs `gemini-api` quota:** `agy` runs on your Google subscription windows (`5h`/weekly). For stateless shell/CI scripts, heavy PDF/screenshot/log analysis, crawl+extract summarization, or background `deep-research` on a **separate** `GEMINI_API_KEY` quota pool, use [GEMINI-API-CLI.md](GEMINI-API-CLI.md).
 > - `agy` does **not** enforce `.opencode/agent/*.md` permissions. Read-only one-shot lookups must use `--mode plan --sandbox` outside the repo (or `agm ask`, which runs in temp dir `agmag-ask` and records tokens to `agm.db`). **Never use `--dangerously-skip-permissions`.**
 > - Never include secrets (`.env*`), passwords, or real customer data in prompts.
 
@@ -68,6 +69,7 @@ Antigravity CLI (`agy`) absorbs **architecture offloading, technical advising, h
 - **Understand-Anything (`.ua/`):** Install via `install.ps1` (Windows) or `install.sh antigravity` (Linux/macOS) and query the committed `.ua/knowledge-graph.json` read-only instead of scanning the entire repository.
 - **Shared Memory permissions (`Propose, review, flag conflicts`):** Read `.agents/memory/published/` and task logs; write proposals and conflict flags to `.agents/memory/inbox/<ID>-agy.md` (with `type: proposal | conflict`) and review notes to `.agents/reviews/`. Never edit `.agents/memory/published/` directly—only Claude CEO publishes. Do not self-review code authored by `agy`.
 - **Ponytail by role (never `ultra` by default):** design/advisory exploration uses `off` / `lite`; implementation and independent review use `full`; short docs use `off` / `lite` only when helpful. Ponytail complements the workflow and does not remove approved requirements or domain checks.
+- **Latency & Prompt-Cache Hygiene (`agy-fast` v0.3.2):** when `agy-fast` is enabled in Antigravity (`~/.gemini/config/plugins/agy-fast/`), batch multi-query searches via `batch_search`, map unknown files >300 lines with `quick_outline` before parallel ranged `read_file` (<=200 lines), combine multi-hunk edits and fast verification via `apply_edits(verify=...)`, and delegate visual inspection of `.png`/`.jpg` figures to a subagent returning text findings so raw images do not invalidate the prompt cache in long coding sessions.
 
 ## 3. Token Tracking in `agm`
 

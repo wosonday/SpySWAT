@@ -1,19 +1,20 @@
 # Cài đặt đội agent nhiều model trên Windows (SpySWAT)
 
-Bổ sung cho `../AGENTS-TUTORIAL.md` (phiên bản 3.6) và `../HERDR-CORE-BOT.md`. Tệp đó nói
+Bổ sung cho `../AGENTS-TUTORIAL.md` (phiên bản 4.0) và `../HERDR-CORE-BOT.md`. Tệp đó nói
 **ai làm gì**; tệp này nói **mở các agent thế nào và theo dõi cuộc trò chuyện ở đâu**.
 Các lệnh gốc đã được kiểm trên máy Windows 11 ngày 2026-11-18; phần bổ sung v3.4
 (`agm`, `agy`, `copilot`, OpenCode Reviewer) ghi theo thực tế cài đặt trên máy ngày
 2026-11-19 và đánh dấu rõ mục chưa chạy thử trên SpySWAT.
 
-| Công cụ | Bản | Vai trong đội (v3.6) |
+| Công cụ | Bản | Vai trong đội (v4.0) |
 |---|---|---|
-| Claude Code (`claude`) | 2.1.327 | Kiến trúc sư (**vai chính duy nhất mở Claude Code**; Reviewer chỉ khi leo thang rủi ro cao / 2 lần `CHƯA ĐẠT`) |
-| Codex CLI (`codex`) | 0.169.0 | Quản lý (`codex-mgr`) |
-| OpenCode (`opencode`) | 2.3.2 | Thợ (`worker-fast`/`worker-mid` → DeepSeek Flash Go, `worker-strong` → DeepSeek Pro Go), Tìm kiếm trong repo (`explore`, Flash Go), **Reviewer mặc định** (`reviewer`, `opencode-go/deepseek-v4-pro`); `auditor`/`gitnexus-sync` chạy script/CI |
-| Antigravity CLI (`agy`) | đã cài | Tìm kiếm web (`gemini-3.8-flash` / `gemini-4-argon`), Đồng trao đổi (`Opus High` qua `agy`), Cập nhật docs (`gemini-4-hydrogen-medium`), Cố vấn & Tối ưu Harness (`gemini-4-argon-medium`/`high`) |
-| GitHub Copilot CLI (`copilot`) | đã cài | Quản lý phiên bản Git (`copilot-git`, 1 phiên — merge đúng SHA, revert, dọn worktree/nhánh) |
-| `agm` (`agmag`) | 0.1.0 (cài trên máy) | Điều phối trên `herdr-core`: `agm daemon`, `agm tui`, `agm spawn`, `agm send`, `agm inbox`, `agm ask`, `agm manage` (lưu ý `HERDR-CORE-BOT.md` viết cho `v0.2.0`) |
+| Claude Code (`claude`) | 2.1.327 | Kiến trúc sư (**vai chính duy nhất mở Claude Code**, Ponytail `lite`/`off`, duyệt `.agents/memory/published/` & batch `/understand` cho `.ua/`; Reviewer chỉ khi `agy` Neon cũng không giải được) |
+| Codex CLI (`codex`) | 0.169.0 | Quản lý (`codex-mgr`, chấm điểm SNC `0–6`) / Engineering khó (`full`) |
+| OpenCode (`opencode`) | 2.3.2+ | Thợ (`worker-fast`/`worker-mid` → DeepSeek Flash Go, `worker-strong` → DeepSeek Pro Go), Tìm kiếm trong repo (`explore`, Flash Go), Reviewer dự phòng (`reviewer`, `opencode-go/deepseek-v4-pro`); `auditor` chạy script/CI |
+| Antigravity CLI (`agy`) | đã cài | Nghiên cứu nhanh (`gemini-3.8-flash-low`), Đồng trao đổi (`Opus High`), **Reviewer mặc định** (`gemini-4-hydrogen-high` → `gemini-4-neon-high`), Docs nhẹ trước (`gemini-3.8-flash-medium` / `gemini-4-hydrogen-low`; `hydrogen-medium` chỉ cho docs kiến trúc dài), Cố vấn Harness (`gemini-4-argon-medium`/`high`) |
+| `gemini-api` CLI | tùy chọn (`GEMINI_API_KEY`) | Pool tách biệt để tóm tắt PDF/ảnh/log dài (`analyze`), `transcribe`, `deep-research` nền (chỉ tham khảo, không thay Review/Audit; không gửi dữ liệu lưu vực thật qua khóa miễn phí) |
+| GitHub Copilot CLI (`copilot`) | đã cài | Quản lý phiên bản Git (`copilot-git`, 1 phiên — merge đúng SHA, chặn sửa `published/`/`.ua/`, revert, dọn worktree/nhánh) |
+| `agm` (`agmag`) | 0.7.0 (mục tiêu v4.0) | Điều phối trên `herdr-core`: `agm daemon`, `agm tui`, `agm spawn`, `agm send`, `agm inbox`, `agm manage`, `agm quota --refresh`, `agm branch get\|set`, `agm mcp`, `agm workflow`, `agm skills`, `agm sys --check` |
 | herdr TUI (`herdr`) | 0.9.5 | Màn hình chung: mở, xem trạng thái, can thiệp |
 | herdr-core (`hc`) | 0.1.21 | Nền chạy terminal & sự kiện cho `agm` |
 | Ollama | 0.40.16, chưa có model | Dự phòng đã duyệt khi Go hết hạn mức; việc chạm dữ liệu thật chỉ chạy model cục bộ |
@@ -59,10 +60,8 @@ sau khi cài. Windows không được README nhắc tới: nếu `herdr-mesh ins
 
 ### 1.3. Agent của OpenCode theo bậc model và quyền
 
-`opencode models` trên máy này có các nhà cung cấp `anthropic`, `openai`, `openrouter`,
-`huggingface`, `opencode`. Repo đã khai báo sẵn 7 tệp phân quyền trong `.opencode/agents/`
-(`worker-fast`, `worker-mid`, `worker-strong`, `auditor`, `reviewer`, `explore`,
-`gitnexus-sync`) với `permission` tách riêng (`edit`, `bash`, `task: deny`); bạn chỉ cần
+`opencode models` trên máy này có các nhà cung cấp đã xác thực. Repo đã khai báo sẵn 6 tệp phân quyền trong `.opencode/agents/`
+(`worker-fast`, `worker-mid`, `worker-strong`, `auditor`, `reviewer`, `explore`) với `permission` tách riêng (`"*": deny`, `execute: deny`, `edit`, `bash`, `task: deny`); bạn chỉ cần
 bỏ chú thích dòng `model:` trong từng tệp theo mã chính xác lấy từ `opencode models` (hoặc
 truyền `--model` khi gọi):
 
@@ -80,10 +79,10 @@ permission:
 ---
 ```
 
-Gợi ý bậc theo v3.6 (bảng chuẩn: `OPENCODE-WORKERS-REVIEWER.md`; kiểm slug bằng `opencode models` và hạn mức Go trong Go Console trước khi giao):
+Gợi ý bậc theo v4.0 (bảng chuẩn: `OPENCODE-WORKERS-REVIEWER.md`; kiểm slug bằng `opencode models` và hạn mức Go trong Go Console trước khi giao):
 `worker-fast`, `worker-mid`, `explore` → `opencode-go/deepseek-v4.1-flash`;
-`worker-strong`, `reviewer` → `opencode-go/deepseek-v4-pro` (reviewer khác họ model nếu Pro viết code);
-`auditor`, `gitnexus-sync` → script/CI (`pytest`, `git diff --check`); `:free`/Ollama chỉ là dự phòng đã duyệt;
+`worker-strong`, `reviewer` (dự phòng khi hết quota `agy`) → `opencode-go/deepseek-v4-pro` (reviewer khác họ model nếu Pro viết code);
+`auditor` → script/CI (`pytest`, `lint_harness.py`, `git diff --check`); `:free`/Ollama chỉ là dự phòng đã duyệt;
 NVIDIA (Kimi/Mistral/Nemotron) chỉ làm việc nền, chỉ đọc, không chặn merge (`NVIDIA-BACKGROUND.md`).
 Việc chạm dữ liệu lưu vực thật chỉ dùng model cục bộ hoặc khi bạn đồng ý gửi lên cloud.
 
@@ -110,7 +109,7 @@ Phím: `Ctrl+b` thả ra rồi bấm phím lệnh. `v` chia phải, `-` chia dư
 | SpySWAT / `lead` | phải | `codex` | `codex-mgr` |
 | SpySWAT / `ops` | trên | `agm tui` (theo dõi hạn mức, % ngữ cảnh, hộp thư `agm inbox`) | — |
 | SpySWAT / `ops` | dưới | `copilot` (chạy tại checkout tích hợp để merge đúng SHA) | `copilot-git` |
-| SpySWAT / `review` | một pane | `opencode --agent reviewer` (mặc định; chỉ mở `claude` khi leo thang rủi ro cao / 2 lần `CHƯA ĐẠT`) | `review` |
+| SpySWAT / `review` | một pane | `agy --model gemini-4-hydrogen-high --mode plan --sandbox` (mặc định; `opencode --agent reviewer` khi dự phòng; chỉ mở `claude` khi Neon cũng không giải được) | `review` |
 | Mỗi đầu việc | một workspace riêng | `opencode` trong `.wt/<id>` (dùng ID viết thường cho `agm`/`hc`) | `w-<id>-<n>` |
 
 Đặt tên để herdr-mesh và lệnh `herdr agent ...` gọi được:
@@ -190,12 +189,7 @@ Optional features) trước.
 
 ## 4. Giai đoạn 2: điều phối nền với `agm` + `herdr-core` (`hc`)
 
-`hc` (`0.1.21`), `agm` (`0.1.0`), `agy` và `copilot` đã cài trên máy, nhưng **chưa có template**
-(`hc templates` rỗng). Theo v3.4 (`../HERDR-CORE-BOT.md`), `agm daemon` thay thế `watch.sh` để
-theo dõi `hc events --json`, đo token, kiểm ngân sách, đẩy câu hỏi `blocked` vào `agm inbox`
-và xoay vòng phiên. Trên Windows 11 dùng PowerShell và Task Scheduler (thay `systemd`). Làm
-theo danh sách kiểm ở Phần 4 của `../HERDR-CORE-BOT.md` (lưu ý tệp đó tham chiếu
-`agm v0.2.0`; cần đối chiếu lệnh của bản `0.1.0` đang cài bằng `agm --help`).
+Kiểm tra ban đầu ngày 2026-11-19 ghi nhận `hc` (`0.1.21`), `agm` (`0.1.0`) chưa có template; bản v4.0 hiện tại hướng tới **`agm 0.7.0`** (với `agm branch`, `agm mcp`, `agm workflow`, `agm skills`, `agm sys --check`, `agm quota --refresh`) và template tổng quát trong `%APPDATA%\herdr-core\templates\`. Theo v4.0 (`../HERDR-CORE-BOT.md`), `agm daemon` thay thế `watch.sh` để theo dõi `hc events --json`, đo token, kiểm ngân sách, đẩy câu hỏi `blocked` vào `agm inbox` và xoay vòng phiên. Trên Windows 11 dùng PowerShell và Task Scheduler (thay `systemd`). Làm theo danh sách kiểm ở Phần 3.3 của `../HERDR-CORE-BOT.md` (đối chiếu `agm --version` / `agm --help` nếu máy đang cài bản cũ hơn).
 
 Lệnh hữu ích ngay cả khi chưa chạy tự động hoàn toàn: `hc ls`, `hc read <t>`,
 `hc attach <t>` (`Ctrl+\` để rời), `hc wait <t>`, `agm tui`, `agm inbox`, `agm ask`.

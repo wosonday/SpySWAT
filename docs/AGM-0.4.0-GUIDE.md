@@ -1,8 +1,8 @@
 # agm 0.4.0: chức năng mới, cách tiếp cận và hướng dẫn sử dụng
 
-> Áp dụng cho `agmag` **0.4.0** (merge vào `main` ngày 2026-11-22, commit `577ea3b`).
+> Áp dụng cho `agmag` **0.4.0** (merge vào `main` ngày 2026-11-22, commit `577ea3b`); các thay đổi **0.5.0–0.8.0** nằm ở [§10](#10-từ-050-đến-070) và [§11](#11-agm-080-phase-4).
 > Kế hoạch triển khai gốc: [`docs/superpowers/plans/2026-11-22-agm-mcp-branch-phase1.md`](superpowers/plans/2026-11-22-agm-mcp-branch-phase1.md).
-> Đặc tả đề xuất: `D:\.harnessing\agent-tutorial\AGM-UPGRADE-SPEC.md`. Đây là Phase 1 của spec; Phase 2 (workflow) và Phase 3 (TUI workflow, chặn cứng ngân sách provider) chưa làm.
+> Đặc tả đề xuất: `D:\.harnessing\agent-tutorial\AGM-UPGRADE-SPEC.md`. Đây là Phase 1 của spec; Phase 2 (workflow) và Phase 3 (skills over MCP, TUI workflow, chặn cứng ngân sách provider) đã phát hành trong 0.6.0/0.7.0, Phase 4 trong 0.8.0 (xem §10 và §11).
 
 ---
 
@@ -17,6 +17,8 @@
 7. [Các sửa lỗi và gia cố đi kèm](#7-các-sửa-lỗi-và-gia-cố-đi-kèm)
 8. [Xử lý sự cố](#8-xử-lý-sự-cố)
 9. [Giới hạn đã biết và bước tiếp theo](#9-giới-hạn-đã-biết-và-bước-tiếp-theo)
+10. [Từ 0.5.0 đến 0.7.0](#10-từ-050-đến-070)
+11. [agm 0.8.0 (Phase 4)](#11-agm-080-phase-4)
 
 ---
 
@@ -33,7 +35,7 @@ Tóm tắt các chức năng mới:
 
 - **`agm branch get <ENTRY>`**: đọc một mục `### <lane>/<slug>` trong `BRANCHES.md`.
 - **`agm branch set <ENTRY> key=value ...`**: sửa hoặc tạo mục dưới khóa, có kiểm tra `status: ready`.
-- **`agm mcp`**: MCP server qua stdio với 7 tool: `agm_send`, `agm_inbox`, `agm_ps`, `agm_quota`, `agm_spawn`, `agm_branch_get`, `agm_branch_update`.
+- **`agm mcp`**: MCP server qua stdio với 7 tool: `agm_send`, `agm_inbox`, `agm_ps`, `agm_quota`, `agm_spawn`, `agm_branch_get`, `agm_branch_update`. Từ 0.5.0 có thêm `agm_approval_check` (chỉ đọc), 0.6.0 thêm `agm_workflow_submit`/`agm_workflow_status` (tổng 10 tool), 0.7.0 thêm lọc theo vai và `resources` cho `skill://` (xem §10).
 - **Không có** tool nào để kill, interrupt, manage, cleanup, reply hay done qua MCP. Những việc đó vẫn **chỉ người dùng** làm được, bằng CLI.
 
 Mọi lệnh của 0.3.3 giữ nguyên hành vi và cờ, trừ một chỗ: `--role` giờ được chuẩn hóa (xem §7).
@@ -108,7 +110,7 @@ Get-Process agm -ErrorAction SilentlyContinue   # phải không in gì; nếu c�
 # 2. Cài bản mới
 cd D:\Project\agmag
 cargo install --path . --offline
-agm --version                                    # agm 0.4.0
+agm --version                                    # agm 0.8.0 (bản hiện tại)
 
 # 3. Chạy lại daemon
 hc run --bg --no-parent --name agm-daemon agm daemon
@@ -150,8 +152,8 @@ Kiểm tra giao thức trực tiếp, không cần client:
 ```
 
 Kết quả đúng là ba dòng JSON:
-- dòng 1 có `"serverInfo":{"name":"agm","version":"0.4.0"}`;
-- dòng 2 liệt kê 7 tool;
+- dòng 1 có `"serverInfo":{"name":"agm","version":"0.8.0"}`;
+- dòng 2 liệt kê 10 tool;
 - dòng 3 có `"isError":false` và danh sách terminal.
 
 Kiểm tra với client thật:
@@ -176,7 +178,7 @@ Kiểm tra với client thật:
 - touches_hotspot: -
 - summary: Cảnh báo hàng sắp hết khi tồn dưới ngưỡng cấu hình
 - verify: npm test — 42 passed
-- review: opencode/non-openai, 0 bắt buộc sửa, .agents/reviews/tap-hoa--low-stock-1.md
+- review: .agents/reviews/tap-hoa--low-stock-1.md@3c2b1a0f9e8d opencode/non-openai, 0 bắt buộc sửa
 - docs: không đổi
 - registered: 2026-11-22T08:40+07:00
 - git: -
@@ -220,6 +222,7 @@ agm branch set tap-hoa/low-stock status=wip lane=ceo-tap-hoa tier=nhanh `
 # Báo sẵn sàng merge (bắt buộc có --worktree)
 agm branch set tap-hoa/low-stock status=ready head=9f8e7d6c5b4a `
   "verify=npm test — 42 passed" "registered=2026-11-22T08:40+07:00" `
+  "review=.agents/reviews/tap-hoa--low-stock-1.md@3c2b1a0f9e8d deepseek-v4-pro, 0 blocker" `
   --worktree D:\Project\shop.wt\low-stock --file D:\Project\shop\BRANCHES.md
 ```
 
@@ -234,7 +237,7 @@ agm branch set tap-hoa/low-stock status=ready head=9f8e7d6c5b4a `
 
 Bảo vệ được kích hoạt khi:
 - cập nhật đặt `status=ready`, **hoặc**
-- cập nhật đổi `head` của một mục **đã** `ready`.
+- cập nhật đổi `head` hoặc `review` của một mục **đã** `ready` (đổi `review` từ 0.4.1).
 
 Khi đó, mọi điều kiện sau phải đúng:
 
@@ -244,8 +247,13 @@ Khi đó, mọi điều kiện sau phải đúng:
 | Có `--worktree` (CLI) hoặc `worktree` (MCP) | Bị từ chối. |
 | `git status` trong worktree sạch | Bị từ chối, vì còn thay đổi chưa commit. |
 | HEAD thật của worktree **bắt đầu bằng** `head` | Bị từ chối, vì SHA không khớp. |
+| (0.4.1) `review` có dạng `.agents/reviews/<tệp>.md@<sha>` ở token đầu, `<sha>` hex 12–40 ký tự (lấy từ lần cập nhật hoặc từ tệp) | Bị từ chối: thiếu bằng chứng review hoặc sai định dạng. |
+| (0.4.1) Tệp review đã **commit ở HEAD** và nhắc 7 ký tự đầu của `<sha>` | Bị từ chối: review chưa commit, hoặc review một commit khác. |
+| (0.4.1) Từ `<sha>` tới HEAD không đổi tệp nào ngoài `.agents/` | Bị từ chối và liệt kê tệp đã đổi: mã sửa sau review, phải review lại. |
 
 Khi bị từ chối, tệp **không đổi một byte**. Lần thử vẫn được ghi vào nhật ký `actions`.
+
+> Guard chứng minh Reviewer **đã chạy trên đúng mã đang `ready`**, không chứng minh review **ĐẠT** (verdict không được đọc) và không kiểm Audit (`verify` là văn bản tự do). Các lệnh git của guard (`ls-tree`, `show`, `diff`) chạy trước khi lấy khóa; SHA lạ hoặc git lỗi thì guard từ chối.
 
 ### 4.5. Ai được ghi
 
@@ -256,7 +264,7 @@ Khi bị từ chối, tệp **không đổi một byte**. Lần thử vẫn đư
 ### 4.6. Chuyển đổi từ giao thức `mkdir` cũ
 
 - Đừng tự `mkdir` hay `rmdir` thư mục `.agents/.runtime/locks/branches` nữa. agm giữ khóa chỉ trong vài mili giây, nhưng sẽ **thu hồi khóa nào cũ hơn 60 giây**. Một agent giữ khóa tay quá 60 giây có thể bị thu hồi giữa chừng, dẫn tới mất cập nhật.
-- `AGENTS-TUTORIAL.md`, `BOT-CEO.md`, `HERDR-CORE-BOT.md` và `docs/*.md` trong cả `agmag` lẫn `/mnt/d/.harnessing/agent-tutorial/` đã được cập nhật và đồng bộ theo `agm 0.4.0`.
+- `AGENTS-TUTORIAL.md`, `BOT-CEO.md`, `HERDR-CORE-BOT.md` và `docs/*.md` trong cả `agmag` lẫn `/mnt/d/.harnessing/agent-tutorial/` đã được cập nhật và đồng bộ theo từng bản `agm` (0.4.0 → 0.7.0).
 
 ---
 
@@ -266,7 +274,7 @@ Khi bị từ chối, tệp **không đổi một byte**. Lần thử vẫn đư
 
 - **Truyền tải:** JSON-RPC 2.0 qua stdin/stdout, **mỗi dòng một thông điệp**. Stdout chỉ chứa JSON; mọi log đi ra stderr.
 - **Phiên bản giao thức:** `2025-06-18`, `2025-03-26`, `2024-11-05`. Client xin phiên bản được hỗ trợ thì agm trả đúng phiên bản đó; xin bản khác thì agm trả `2025-06-18`.
-- **Method:** `initialize`, `notifications/initialized` (không trả lời), `ping`, `tools/list`, `tools/call`.
+- **Method:** `initialize`, `notifications/initialized` (không trả lời), `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `resources/templates/list` (hai method sau từ 0.7.0).
 - **Mã lỗi:**
 
 | Tình huống | Phản hồi |
@@ -275,6 +283,8 @@ Khi bị từ chối, tệp **không đổi một byte**. Lần thử vẫn đư
 | JSON là mảng (batch) hoặc không phải object | `-32600` |
 | Method lạ | `-32601` |
 | Tên tool lạ (ví dụ `agm_kill`) | `-32602 unknown tool: …` |
+| URI `skill://` sai hoặc có đoạn `..` | `-32602`, không đọc tệp |
+| Resource không tồn tại | `-32002 resource not found: …` |
 | Tool chạy lỗi: tham số sai, bị từ chối, hệ thống lỗi | Kết quả `isError: true`, nội dung lỗi (tiếng Việt) nằm trong `content[0].text` |
 | Tool thành công | `isError: false`; `structuredContent` là object JSON, `content[0].text` là bản in đẹp |
 
@@ -286,9 +296,12 @@ Khi bị từ chối, tệp **không đổi một byte**. Lần thử vẫn đư
 | `agm_inbox` | `all` (bool) | `{"items": [...]}` | Mặc định chỉ lấy mục đang mở. |
 | `agm_ps` | `all` (bool) | `{"terminals": [...]}` | Mặc định chỉ lấy terminal đang sống. |
 | `agm_quota` | `task` | `{"quota": [...], "task": {"id", "tokens"} \| null}` | Đọc DB do `agm daemon` giữ mới; không quét log, không refresh. `providers.toml` hỏng thì báo lỗi. |
-| `agm_spawn` | **`template`**, **`task`**, `role` (mặc định `worker`), `name`, `cwd`, `text` | `{"address": "t…"}` | Giống `agm spawn`: kiểm `max_workers` và ngân sách `task:<ID>`. `role` được chuẩn hóa. |
+| `agm_spawn` | **`template`**, **`task`**, `role` (mặc định `worker`), `name`, `cwd`, `text` | `{"address": "t…"}` | Giống `agm spawn`: kiểm `max_workers`, ngân sách `task:<ID>` và (từ 0.6.1) sức khỏe máy — RAM/đĩa quá ngưỡng trả `isError: true` (`machine busy: …`), không có cờ bypass cho agent. `role` được chuẩn hóa. |
 | `agm_branch_get` | **`branches_file`** (tuyệt đối, tên tệp `BRANCHES.md`), **`entry`** | `{"entry", "found", "fields"}` | Tệp chưa có thì trả `found: false`. |
 | `agm_branch_update` | **`branches_file`** (tuyệt đối), **`entry`**, **`fields`** (object chuỗi→chuỗi), `worktree` | Toàn bộ trường của mục sau khi ghi, cùng `created` | Quy tắc như `agm branch set`; thợ bị từ chối. |
+| `agm_approval_check` | **`action`**, `lane`, `task` | `{"decision", "action", "lane", "task", "source"}` | Chỉ đọc (0.5.0); cùng quy tắc và mã thoát như `agm approval check` (§10.1). |
+| `agm_workflow_submit` | **`task_id`**, **`repo_cwd`** (tuyệt đối), `task_file`, `gate_cmd`, `tier`, `manager` | Bản ghi `TaskRun` | 0.6.0. Terminal vai `worker` bị từ chối; agent chỉ submit gate nằm trong `default_gate`/`gate_allow` (§10.2). |
+| `agm_workflow_status` | `task_id` | `{"runs": [...]}` | 0.6.0. Không có `task_id` thì liệt kê lượt đang chạy. |
 
 ### 5.3. Ví dụ gọi tool
 
@@ -334,7 +347,7 @@ Lưu ý: tin gửi qua MCP mà **không có** `HC_TERMINAL_ID` sẽ mang ngườ
 3. **Giữ chỗ:** `agm_branch_update` với `fields: {"status":"wip","lane":"ceo-<lane>","touches_hotspot":"…"}`.
 4. **Sinh thợ:** `agm_spawn` (template theo tier). Nếu đã chạm `max_workers` thì tool báo lỗi; chờ một thợ xong rồi gọi lại.
 5. **Nhận báo cáo:** thợ gửi `agm_send` tới BOT-CEO với `kind: REPORT`. BOT-CEO đọc tin qua `agm_inbox` hoặc qua terminal của mình.
-6. **Chốt nhánh:** sau khi audit, review và docs đều xong, gọi `agm_branch_update` với `status: ready`, `head: <SHA>` và `worktree`.
+6. **Chốt nhánh:** sau khi audit, review và docs đều xong, gọi `agm_branch_update` với `status: ready`, `head: <SHA>`, `review: .agents/reviews/<ID>-<n>.md@<SHA đã review>` và `worktree`.
 7. **Giao merge:** `agm_send` tới `copilot-git` với `kind: ASSIGN`.
 
 ### 6.2. Copilot (`copilot-git`)
@@ -362,6 +375,8 @@ Lưu ý: tin gửi qua MCP mà **không có** `HC_TERMINAL_ID` sẽ mang ngườ
 | `agm reply` trên mục MCP không rõ terminal báo lỗi rõ ràng. | Dùng `agm done <#>` cho những mục đó. |
 | Git của bước kiểm `ready` chạy **trước** khi lấy khóa. | Git chậm không còn làm khóa bị thu hồi giữa chừng. |
 | Đổi tên tệp thử lại khi gặp Windows mã 5/32/33. | Ít lỗi chập chờn hơn khi Defender quét `BRANCHES.md`. |
+| Từ 0.6.1, spawn kiểm sức khỏe máy: `[policy].spawn_max_ram_pct` (95%), `spawn_warn_cpu_pct` (95%, chỉ cảnh báo), `spawn_cpu_samples` (5), `spawn_cpu_interval_ms` (1000), `spawn_min_free_disk_gb` (mặc định tắt). | RAM/đĩa quá ngưỡng → từ chối, ghi `spawn_busy`; CPU cao chỉ ghi `spawn_cpu_warn`. Xem bằng `agm sys --check [--samples N]` (mã thoát **0** / **7** khi busy). Chỉ người dùng TTY có `agm spawn --ignore-health`; agent, workflow và xoay vòng không bypass được. Lượt workflow gặp Busy thì đứng yên, ghi `resource_wait` một lần rồi thử lại. |
+| Gate workflow hết hạn giờ dừng cả cây tiến trình bằng `sysinfo` (thay `taskkill /T /F`), từ chối nếu trong cây có Claude Code/Codex. | Không còn tiến trình `cargo`/`rustc` cháu giữ khóa `target/`; agm không bao giờ dừng phiên Claude/Codex. |
 
 ---
 
@@ -379,6 +394,7 @@ Lưu ý: tin gửi qua MCP mà **không có** `HC_TERMINAL_ID` sẽ mang ngườ
 | `agm_send` trả `isError` "gửi tới … thất bại" | Terminal đích không tồn tại hoặc không nhận input | `agm_ps` xem địa chỉ hoặc tên đúng; tin vẫn được lưu với trạng thái `failed`. |
 | `agm_quota` trả số liệu cũ | `agm daemon` không chạy | Chạy lại daemon (§3), hoặc gõ `agm quota --refresh` ở CLI. |
 | Thấy thư mục `.agents/.runtime/locks/branches.stale-*` | Còn sót lại sau một lần thu hồi khóa | Vô hại; xóa tay được khi không có ai đang ghi. |
+| Spawn báo `machine busy: …` | RAM hoặc đĩa vượt ngưỡng `[policy].spawn_max_ram_pct` / `spawn_min_free_disk_gb` | `agm sys --check` xem lý do rồi đợi tải giảm; chỉ người dùng TTY mới thêm `--ignore-health`. |
 
 ---
 
@@ -387,13 +403,157 @@ Lưu ý: tin gửi qua MCP mà **không có** `HC_TERMINAL_ID` sẽ mang ngườ
 ### 9.1. Giới hạn của 0.4.0
 
 - **MCP không phải sandbox.** Agent có shell vẫn gọi CLI được. Muốn hạn chế thật thì giới hạn **profile** nào được bật MCP (§3.2).
-- **`agm_spawn` nhận lệnh thô** khi `template` không phải template thật, giống CLI `agm spawn`. Đây là lý do chỉ bật MCP cho profile quản lý.
+- **`agm_spawn` nhận lệnh thô** khi `template` không phải template thật, giống CLI `agm spawn`. Đây là lý do profile thợ chỉ nên mount `agm mcp --role worker` (không thấy `agm_spawn`), còn profile quản lý/review mới dùng `agm mcp` đầy đủ.
 - **Trên Linux/macOS còn một khe cỡ micro giây** khi trả khóa về chỗ cũ lúc thu hồi; Windows không bị. Đã ghi chú trong `src/branches.rs`.
 - **Quy tắc giá trị một dòng:** các trường `verify`/`review` dài nên tóm tắt và trỏ tới tệp log hay tệp review.
 - **Thứ tự khóa khi thêm qua MCP:** các khóa **mới** trong `fields` được chèn theo thứ tự chữ cái (vì JSON object không giữ thứ tự). Khóa đã có thì giữ nguyên vị trí.
 
-### 9.2. Phase 2 và 3 trong spec (chưa làm)
+### 9.2. Phase 2 và 3 trong spec (đã phát hành)
 
-- **Phase 2:** `agm workflow` và bảng `task_runs` (schema **v5**, vì v4 đã dùng). Máy trạng thái bền vững `queued → working → gate_checking → reviewing → docs_updating → ready`, có Deterministic Gate chạy không tốn token LLM, và tự nâng `tier` sau 2 lần fail.
-  - Lưu ý an toàn khi làm: `gate_cmd` không được lấy trực tiếp từ tệp task hay từ tham số MCP, vì agent ghi được vào đó và daemon chạy với quyền người dùng. Nên chỉ chạy lệnh thuộc allowlist trong `providers.toml`.
-- **Phase 3:** mục `── WORKFLOWS ──` trong `agm tui`, và `agm budget … --action block` để chặn cứng ngân sách provider.
+- **Phase 2 (0.6.0):** `agm workflow` và bảng `task_runs` (schema **v6**), engine bền vững trong `agm daemon`, Deterministic Gate 0 token, tự nâng `tier` sau 2 lần fail, cùng `agm log --grep` — xem [§10.2](#102-agm-workflow-engine-bền-vững-trong-daemon-060) và [§10.3](#103-agm-log-tìm-kiếm-060).
+- **Phase 3 (0.7.0):** skills over MCP (`skill://`), lọc tool theo vai, mục workflow trong `agm tui`, và `agm budget … --action block` cho provider — xem [§10.5](#105-skills-over-mcp-070) và [§10.6](#106-chặn-cứng-ngân-sách-provider-070).
+- **Phase 2b/3b (0.8.0):** gate shell chọn được, tự cập nhật `BRANCHES.md` khi `ready`, chạy lại gate sau docs, FTS5 trigram, tự resume `paused`; skill vận hành built-in, percent-decoding `skill://`, MCP `prompts`, chặn provider cho phiên kế nhiệm Claude/Codex, pidfd trên Linux — xem [§11](#11-agm-080-phase-4).
+
+---
+
+## 10. Từ 0.5.0 đến 0.7.0
+
+> Phần này bổ sung cho bản 0.4.0 ở trên; hành vi cũ giữ nguyên.
+
+### 10.1. Ủy quyền runtime (0.5.0)
+
+`agm approval check <action> [--lane <L>] [--task <T>]` kiểm theo whitelist `[policy].delegated_actions` hoặc grant còn hiệu lực, in JSON và thoát **0** allowed / **5** requires_human / **6** hard-prohibited. Tool MCP tương đương là `agm_approval_check` (chỉ đọc). Chỉ người dùng ở terminal tương tác mới tạo/thu hồi được grant (`agm approval add|revoke`); `agm approval ls` ai cũng đọc được.
+
+### 10.2. `agm workflow`: engine bền vững trong daemon (0.6.0)
+
+`agm daemon` sở hữu engine; mỗi đầu việc là một dòng `task_runs` trong `agm.db` (schema v6). Lệnh:
+
+| Lệnh | Việc |
+|---|---|
+| `agm workflow submit <ID> --repo <PATH> [...]` | Đưa việc vào hàng đợi; daemon tạo worktree/nhánh. Cờ: `--task-file`, `--gate`, `--tier`, `--manager`, `--worktree`, `--branch`, `--base`, `--review-template`, `--docs-template`. |
+| `agm workflow ls [--all]` | Liệt kê lượt đang chạy (hoặc cả lượt đã xong). |
+| `agm workflow show <ID> [--json]` | Xem toàn bộ trường của một lượt. |
+| `agm workflow resume <ID>` | Tiếp tục lượt `paused`/`needs_attention`. |
+| `agm workflow cancel <ID>` | Huỷ lượt; không kill phiên Claude/Codex. |
+
+Trạng thái: `queued` → `spawning` → `working` → `reviewing` → `docs_updating` → `ready`; rẽ nhánh `paused` (có câu hỏi/chặn cần người) và `needs_attention` (hết vòng review hoặc lỗi). Gate chạy 0 token trước khi gọi reviewer: worktree phải sạch, diff không thêm `eslint-disable`/`@ts-ignore`/`@ts-nocheck` (chỉ tệp JS/TS; đổi `eslint.config.*`/`.eslintrc*` cũng bị chặn), rồi chạy `gate_cmd`. Hai lần fail cùng tier → tự nâng `fast → mid → strong`; fail ở `strong` → `needs_attention` + hộp thư. `agm policy off` dừng engine; daemon khởi động lại không spawn trùng.
+
+Cấu hình `[workflow]` trong `providers.toml`:
+
+```toml
+[workflow]
+fast_template = "worker-fast"
+mid_template = "worker-mid"
+strong_template = "worker-strong"
+reviewer_template = "reviewer"   # "" = không có bước review
+docs_template = ""               # "" = không có bước docs (mặc định)
+default_gate = ""                # "" = không có; dùng khi submit không truyền gate
+gate_allow = []                  # lệnh gate đầy đủ bổ sung cho agent được submit
+block_lint_bypass = true
+retire_workers = true            # chỉ dừng thợ OpenCode bị thay thế
+max_review_rounds = 3            # số verdict CHƯA ĐẠT trước needs_attention
+stage_timeout_min = 120
+gate_timeout_min = 30
+worktree_root = ""               # "" = <thư mục cha của repo>/<tên repo>.wt
+```
+
+Thứ tự chọn gate: `--gate` > `gate:` trong tệp task > `verify:` trong tệp task > `default_gate`. Caller là agent (MCP hoặc CLI không TTY) chỉ được submit lệnh trùng `default_gate` hoặc một mục `gate_allow` sau khi chuẩn hoá khoảng trắng; người dùng tương tác được dùng gate tuỳ ý và workflow chạy đúng chính tả đã cấu hình.
+
+### 10.3. `agm log` tìm kiếm (0.6.0)
+
+`agm log --grep <TEXT> [--task <ID>] [--kind <KIND>] [--limit N] [--json]` tìm trong `actions`, tin nhắn và lỗi workflow (`task_runs.last_error`) bằng SQLite `LIKE`, không quét log phiên và không tốn token. Lệnh cũ `agm log <SESSION> [--limit N] [--full]` giữ nguyên. `--task`/`--kind` lọc thêm; `--json` trả mảng kết quả.
+
+### 10.4. Sức khoẻ máy và dừng cây tiến trình an toàn (0.6.1)
+
+`agm sys --check [--samples N] [--json]` in `ok`, `ok (warn: …)` hoặc `busy: …`; thoát **0** khi ok (kể cả có cảnh báo) và **7** khi RAM hoặc đĩa vượt ngưỡng. CPU chỉ cảnh báo, không bao giờ chặn. `--samples N` đổi số lần đo CPU trong một lần gọi. JSON có `status`, `busy`, `warnings`, `ram_pct`, `cpu_avg_pct`, `cpu_samples`.
+
+`[policy]` thêm:
+
+```toml
+spawn_max_ram_pct = 95        # % RAM đã dùng: từ chối spawn; bỏ = tắt
+spawn_warn_cpu_pct = 95       # % CPU trung bình: chỉ cảnh báo; bỏ = tắt
+spawn_cpu_samples = 5         # số lần đo, 1..=30
+spawn_cpu_interval_ms = 1000  # tối thiểu theo sysinfo
+# spawn_min_free_disk_gb = 5  # GB trống tối thiểu mỗi ổ: từ chối spawn; bỏ = tắt
+```
+
+Mọi đường spawn (CLI, MCP, workflow, xoay vòng) dùng chung một verdict: RAM/đĩa quá ngưỡng → từ chối, ghi action `spawn_busy`; CPU cao → ghi `spawn_cpu_warn` nhưng vẫn spawn. Chỉ người dùng ở TTY mới dùng được `agm spawn --ignore-health`; agent, MCP, workflow và xoay vòng không bao giờ bypass. Lượt workflow đang `queued`/`spawning` gặp Busy thì đứng yên, ghi `resource_wait` một lần rồi thử lại ở tick sau.
+
+Khi dừng gate quá hạn hoặc dọn cây tiến trình (quota Codex/OpenCode, quét model OpenCode), agm dùng `sysinfo` thay `taskkill /T /F`: kiểm từng node và `start_time`, từ chối toàn bộ nếu cây có Claude Code hoặc Codex, nên `cargo`/`rustc` cháu không còn giữ khoá `target/`. Với `agm kill`/`agm interrupt`, agent chỉ dừng được app `opencode` khi `hc get` **mới** xác nhận; app khác hoặc không đọc được → từ chối và chuyển đề nghị vào hộp thư. Người dùng vẫn là người duy nhất dừng Claude Code/Codex (gõ `y`).
+
+### 10.5. Skills over MCP (0.7.0)
+
+`[skills] paths = ["…"]` trong `providers.toml` liệt kê thư mục gốc; agm quét **một cấp** các thư mục con có `SKILL.md` (tên lấy từ front matter `name` hoặc tên thư mục; cùng tên thì bản đầu tiên thắng; đường dẫn tương đối hoặc thiếu bị bỏ qua kèm cảnh báo). `agm skills ls [--json]` liệt kê; `agm skills resolve <a,b,…> [--json]` in đường dẫn tuyệt đối của `SKILL.md` theo đúng thứ tự đầu vào cho phiên headless không mount MCP.
+
+`agm mcp` khai báo capability `resources` (`subscribe: false`, `listChanged: false`). `resources/list` trả `skill://index.json` cùng một mục ngắn cho mỗi skill; `resources/read` đọc `skill://<name>/SKILL.md`, `skill://<name>/references/<file>` và `skill://index.json`; `resources/templates/list` là tĩnh. URI có `..`/`.`, `\`, `:`, `?`, `#`, `%` hoặc đoạn rỗng bị từ chối (`-32602`).
+
+`agm mcp --role R` giới hạn tool theo vai. Cờ và role của terminal trong `agm.db` được kết hợp, **cái hạn chế nhất thắng** (`--role` không bao giờ mở rộng quyền). Các vai `worker`, `explore`, `auditor`, `audit` chỉ thấy và gọi được `agm_send`, `agm_quota`, `agm_branch_get` cùng toàn bộ `resources/*`; mọi tool khác bị ẩn và từ chối trước khi có tác dụng phụ, ghi action `mcp_denied`. Nhờ vậy thợ có thể mount `agm mcp --role worker`; profile quản lý/review vẫn mount `agm mcp` đầy đủ.
+
+### 10.6. Chặn cứng ngân sách provider (0.7.0)
+
+```powershell
+agm budget set provider:codex:10080 --soft 80 --hard 95 --action block
+```
+
+`--action block` chỉ hợp lệ cho scope `provider:<tên>:<phút>`. Trong `providers.toml`, ánh xạ template → provider bằng `[templates."<tên>"] provider = "<provider>"` (chỉ ánh xạ tường minh; agm không suy ra từ `command:`). Khi vượt ngưỡng cứng, mọi đường spawn template đó (CLI, MCP, xoay vòng, workflow) bị từ chối; workflow đứng yên chờ thay vì `needs_attention`. Dữ liệu quota stale hoặc thiếu được coi như chưa có nên không chặn. agm không kill phiên Claude/Codex.
+
+```toml
+[templates."worker-mid"]
+provider = "codex"
+```
+
+---
+
+## 11. agm 0.8.0 (Phase 4)
+
+> Phase 4 hoàn tất các mục đã hoãn của Phase 2b/3b. Hành vi 0.4.0–0.7.0 giữ nguyên; thêm bốn khóa `[workflow]`, một khóa `[skills]`, hai cờ submit, schema v7/v8 và các tool MCP `prompts`.
+
+### 11.1. Chọn shell cho gate
+
+`[workflow].gate_shell` chọn shell chạy gate: `cmd`, `pwsh`, `powershell`, `sh` hoặc `bash`; bỏ trống (mặc định) là shell nền tảng (`cmd` trên Windows, `sh` trên Unix). `agm workflow submit` có thêm `--gate-shell SHELL` cho **người dùng tương tác**. Agent (MCP hoặc CLI không TTY) không bao giờ chọn được shell: nếu gửi `gate_shell`, lệnh bị từ chối với `gate shell can only be chosen by the user; agent runs use [workflow].gate_shell`. `agm_workflow_submit` không có tham số shell.
+
+Trên Windows, `sh`/`bash` chỉ được tìm trong `PATH` và bỏ qua mọi ứng viên nằm dưới `%SystemRoot%`, nên `C:\Windows\System32\bash.exe` (launcher WSL) không bao giờ chạy gate trong một bản Linux. Shell không có trên `PATH` bị từ chối ngay khi submit (`gate shell <tên> not found on PATH`). Gate vẫn tách theo `;` và mỗi đoạn chạy trong một tiến trình shell riêng; với PowerShell, đoạn lỗi trả mã khác 0 đúng như lệnh gốc.
+
+### 11.2. Bản ghi review và quy tắc HEAD chỉ đổi trong `.agents/`
+
+Brief của reviewer thêm dòng: trước khi gửi verdict, ghi `.agents/reviews/<ID>-<n>.md` nêu commit đã review (`<n>` là vòng review hiện tại) và **chỉ commit tệp đó**. Lượt chạy lưu `review_ref = .agents/reviews/<ID>-<n>.md@<sha>`, và trường này được dùng làm bằng chứng `review=` khi cập nhật `BRANCHES.md`.
+
+Khi kiểm HEAD có "đổi" so với SHA đã gate hay không, commit chỉ chạm `.agents/` (bản ghi review, log) **không** tính là đổi: review xong không kích hoạt thêm một lượt gate. Mọi lỗi git được coi là đã đổi (fail-safe: chạy lại gate). Ở trạng thái `ready`, `head` vẫn là HEAD thật, có thể gồm chính commit review.
+
+### 11.3. Chạy lại gate sau bước docs
+
+`[workflow].regate_after_docs` (mặc định `true`) chạy lại gate khi bước docs làm HEAD đổi (so với lần gate trước, bỏ qua thay đổi chỉ trong `.agents/`). Khi đó lượt chạy về `gate_checking`; gate **đạt** và worktree sạch → `ready` ngay, không sinh reviewer/docs lần nữa; worktree bẩn → `needs_attention` (`uncommitted changes after gate`). Gate **fail** → `needs_attention` với `gate failed after docs stage: <dòng đầu>`, **không** nâng tier, không gửi phản hồi cho thợ. `agm workflow resume` từ trạng thái đó quay lại `gate_checking`; `docs_done` vẫn giữ nên lần đạt kế tiếp đi thẳng `ready`.
+
+### 11.4. Tự cập nhật `BRANCHES.md` khi `ready`
+
+`[workflow].update_branches` (mặc định `false`) bật việc tự đánh dấu mục `BRANCHES.md` khi lượt chạy `ready`. Tên mục lấy từ `--branch-entry REPO/SLUG` (MCP: `branch_entry`) và được kiểm hợp lệ ngay khi submit; mặc định là `<tên thư mục repo, đã chuẩn hoá>/<task id>`.
+
+Việc ghi đi qua đúng guard review 0.4.1 (`agm branch set … status=ready`): worktree sạch, `head` = HEAD, tệp review đã commit và nêu 7 ký tự đầu của SHA, và từ SHA đó tới HEAD không đổi tệp nào ngoài `.agents/`. Guard từ chối (ví dụ bước docs sửa tệp ngoài `.agents/` sau review, hoặc lượt chạy không có bước review) thì **lượt chạy vẫn `ready`**, ghi action `workflow_branch` lỗi và mở hộp thư kèm lệnh `agm branch set <entry> status=ready head=<sha> review=<review> --worktree <wt> --file <BRANCHES.md>` để làm tay. Không có thử lại tự động.
+
+### 11.5. Tự tiếp tục lượt `paused`
+
+`[workflow].auto_resume = "answered"` (mặc định `"off"`) tự resume một lượt `paused` khi thợ đã trả lời: có tin nhắn mới gửi tới terminal của bước đang chờ, hoặc một action `reply` thành công nhắm tới terminal đó. Điều kiện: lượt đang `paused` từ `working`/`reviewing`/`docs_updating`, terminal còn `live`, không bị `blocked`, và có trả lời sau mốc tin nhắn đã xem. Lượt `needs_attention` **không bao giờ** tự resume; `agm reply` lỗi cũng không resume. Mỗi lần resume ghi action `workflow_resume` với chi tiết `<state> (auto: answered)`.
+
+### 11.6. `agm log --grep` với FTS5 trigram
+
+Schema v8 thêm hai bảng ảo FTS5 trigram (`actions_fts`, `messages_fts`). Mẫu `--grep` từ **3 ký tự** trở lên dùng chỉ mục này, nên tìm nhanh hơn và **không phân biệt hoa thường theo Unicode** (thay đổi hành vi có chủ đích). Mẫu ngắn hơn 2 ký tự vẫn dùng `LIKE` như trước; lỗi workflow (`task_runs.last_error`) luôn dùng `LIKE`. `--task`, `--kind`, `--limit`, thứ tự kết quả và dạng JSON không đổi. Migration từ v6/v7 chạy trong một lần `BEGIN IMMEDIATE` và giữ nguyên dữ liệu cũ.
+
+### 11.7. Kỹ năng built-in và MCP prompts
+
+`[skills].builtin` (mặc định `true`) thêm ba kỹ năng vận hành: `agm-worker-protocol` (đọc task, chỉ làm trong worktree, commit, báo cáo, không sửa `BRANCHES.md`, không kill), `agm-reviewer-protocol` (review `base..head`, chạy gate, ghi bản ghi review, gửi ĐẠT/CHƯA ĐẠT, không sửa code) và `agm-branch-ready-protocol` (guard `ready` 0.4.1 và cách gọi `agm branch set`/`agm_branch_update`). Kỹ năng trên đĩa trùng tên bị che khuất kèm cảnh báo. `resources/list` và `agm skills ls --json` đánh dấu `builtin: true`; `resources/read` trả nội dung nhúng cho `SKILL.md` (built-in không có `references/`). `agm skills resolve` ghi bản built-in vào `AGM_HOME/skills/builtin-0.8.0` trước khi in đường dẫn.
+
+URI `skill://` giải mã percent-encoding (`%XX`, hex hoa/thường) cho tên và từng đoạn đường dẫn, rồi kiểm lại: byte phải là UTF-8, đoạn đã giải mã không được chứa `/`, `\`, `:`, `?`, `#`, NUL hay ký tự điều khiển, không rỗng/`.`/`..`; `%` đã giải mã được phép (`50%25.md` → `50%.md`). Mọi kiểm tra chạy **trước** khi chạm hệ tệp.
+
+`agm mcp` khai báo thêm capability `prompts`: `prompts/list` trả một prompt cho mỗi kỹ năng trong danh mục (kể cả built-in, xếp theo tên) với tham số tùy chọn `request`; `prompts/get` nhận `name` và `arguments.request` (chuỗi), trả `SKILL.md` bọc thành `Apply the skill "<name>"[ to: <request>].`. Tên lạ, tham số lạ hay giá trị không phải chuỗi bị từ chối `-32602`; prompt chỉ đọc và mở cho mọi vai trò như `resources/*`.
+
+### 11.8. Chặn provider cho phiên kế nhiệm Claude/Codex
+
+Khi provider của phiên kế nhiệm (`codex` cho Codex, `claude` cho Claude Code) bị budget `block` vượt ngưỡng cứng, xoay vòng phiên đã `manage` **đứng yên chờ** thay vì gửi yêu cầu bàn giao: ở trạng thái `pending` agm không tạo tệp handoff và không `hc.send`; ở `handoff_ready` precheck trả `ProviderBlocked` thì giữ nguyên trạng thái. Mỗi lý do được ghi một lần bằng action `rotation_wait` (không mở thêm hộp thư vì budget đã mở). Dữ liệu quota stale/thiếu không chặn. Không có lời gọi kill/interrupt nào; phiên cũ tiếp tục chạy.
+
+Từ **0.8.1**, `agm workflow submit` kiểm `skills:` và `skill_refs:` trong task file trước khi tạo gì: tên phải có trong `agm skills ls`; mục kết thúc bằng `SKILL.md` phải là tệp tồn tại (tuyệt đối hoặc tương đối với repo); `skill://<tên>/…` phải trỏ tới kỹ năng trong danh mục; giá trị bắt đầu bằng `none` bỏ qua cả trường; ID nền tảng khác (ví dụ `superpowers:tdd`) không bị kiểm. Lỗi có dạng `unknown skills: …` hoặc `skill_refs not found: …`.
+
+### 11.9. Dừng tiến trình an toàn: pidfd trên Linux và tiến trình `codex app-server` tự mở
+
+Trên Linux, `terminate_plan` mở **pidfd trước** rồi mới so danh tính (start time, tên, cmd, exe) và gửi `SIGKILL` qua pidfd. Nhờ vậy PID bị tái sử dụng giữa lúc kiểm và lúc gửi không bao giờ bị dừng nhầm: `pidfd_open` trả `ESRCH` nghĩa là tiến trình đã chết (bỏ qua); mọi lỗi khác là **không gửi tín hiệu** (fail-closed). `pidfd_send_signal` trả `ESRCH` nghĩa là tiến trình vừa thoát. Windows giữ đường handle-based; Unix khác giữ `process.kill()`. Việc từ chối Claude Code/Codex trong cây tiến trình không đổi.
+
+Khi đọc hạn mức Codex, `fetch_usage` có thể dừng tiến trình `codex app-server --stdio` **do chính lệnh đó mở**, nếu nó treo quá hạn: chỉ sau khi kiểm danh tính chính xác và chỉ qua handle `Child` của mình. Mọi phiên Codex/Claude khác vẫn bị từ chối bởi mọi đường kill.
