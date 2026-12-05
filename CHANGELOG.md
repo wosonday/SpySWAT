@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `ScenarioBatch.run(..., cleanup_outputs=True)`: setting `cleanup_outputs=False` retains raw
+  SWAT output files (`output.*`, `watout.dat`) in each worker slot after series extraction (until
+  that slot is overwritten/reseeded or `cleanup=True` removes the batch folder).
+
+### Fixed
+
+- Cleanup failures in `_extract_dispatch()`, `_rmtree()`, and `ScenarioBatch.run(..., cleanup=True)`
+  now log `WARNING` messages and append entries to `BatchResult.warnings` instead of failing
+  silently; vanished files (`FileNotFoundError`) are ignored without warning, `_force_remove()`
+  ignores non-deletion callbacks (`os.open`), and `WorkingFolderManager.cleanup()` logs success
+  only when the directory is actually gone.
+
+---
+
 ## [0.3.1] – 2026-11-26
 
 Disk-space fix for long scenario batches (SCEN-CLEANUP-1).

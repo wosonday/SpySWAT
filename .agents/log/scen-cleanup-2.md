@@ -59,3 +59,12 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Blocked / question: none.
 - Long-term finding: none.
 - Previous commit: a9b9043
+
+## 2026-12-05 14:43 · Gemini 4 Neon (acting CEO / Docs) · step 4/4
+- Done: Added `## [Unreleased]` section to `CHANGELOG.md` (above `0.3.1`), created `.agents/reports/scen-cleanup-2.md`, and verified `lint_harness.py` + targeted tests before `copilot-git` handoff.
+- Files changed: `CHANGELOG.md`, `.agents/reports/scen-cleanup-2.md`, `.agents/log/scen-cleanup-2.md`.
+- Checks: pending final verification and commit.
+- Decision: Kept `0.3.1` release notes unchanged; release version bump (`0.3.2`) deferred to user approval.
+- Blocked / question: none.
+- Long-term finding: none.
+- Previous commit: cfdd77a
