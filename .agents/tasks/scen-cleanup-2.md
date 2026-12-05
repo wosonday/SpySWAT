@@ -6,8 +6,9 @@ tier: vừa
 phase: implementation
 work_type: feature
 ponytail: compact
-skills: tdd, verification-before-completion
-skill_refs: tdd, verification-before-completion
+skills: tdd
+skill_refs: tdd (verification-before-completion not installed in OpenCode; approved verification playbook in Verify section + worker-mid.md)
+skill_reason: tdd is installed in OpenCode; verification-before-completion is unavailable in OpenCode skills so the explicit verification playbook applies per docs/SKILL-ROUTING.md.
 docs_impact: yes
 ---
 
