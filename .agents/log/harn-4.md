@@ -10,3 +10,15 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Blocked / question: none.
 - Long-term finding: none.
 - Previous commit: b112a51
+
+## 2026-12-05 13:50 · Auditor (script/CI) · step 2/3
+- Done: Ran harness lint, harness pytest suite, `git diff --check`, and scope check against `tasks/harn-4.md`.
+- Files changed: 46 files in `083db5d` (`.agents/tasks/harn-4.md`, `.agents/log/harn-4.md`, `.agents/memory/*`, `.opencode/agents/*`, root harness docs, `docs/*`, `scripts/*`, `tests/*`). No `spyswat/` product files changed.
+- Checks:
+  - `python -B scripts/lint_harness.py` → `Harness lint: 36 documents, 0 errors.`
+  - `python -m pytest -q -p no:cacheprovider tests/test_harness_markdown.py tests/test_harness_routing.py tests/test_guardrail_examples.py tests/test_skill_routing.py` → `104 passed, 28 subtests passed in 8.05s`
+  - `git diff --check main...HEAD` → empty (0 issues)
+- Decision: Audit PASS ALL; ready for independent `agy` Hydrogen High review.
+- Blocked / question: none.
+- Long-term finding: none.
+- Previous commit: 083db5d
