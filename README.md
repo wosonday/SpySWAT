@@ -3,8 +3,8 @@
 **Python library for SWAT model calibration, validation, and sensitivity analysis**
 
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://python.org)
-[![Tests](https://img.shields.io/badge/tests-721%20passed-brightgreen)]()
-[![Version](https://img.shields.io/badge/version-0.3.1-orange)]()
+[![Tests](https://img.shields.io/badge/tests-741%20passed-brightgreen)]()
+[![Version](https://img.shields.io/badge/version-0.3.2-orange)]()
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 
 > Vietnamese version: [README_VI.md](README_VI.md) · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Changelog: [CHANGELOG.md](CHANGELOG.md) · Contributing with AI agents: [AGENTS.md](AGENTS.md)
@@ -1115,7 +1115,7 @@ SpySWAT/
 │       ├── run/        SWATRun (subprocess, timeout)
 │       └── visualization/ FigViewer
 ├── docs/               sample_run_single.py, sample_run_parallel.py, sample_run_scenarios.py
-├── tests/              736 tests (721 passed, 15 skipped on Windows; no SWAT executable needed)
+├── tests/              756 tests (741 passed, 15 skipped on Windows; no SWAT executable needed)
 ├── .agents/            per-task notes kept with the code (see AGENTS.md)
 ├── AGENTS.md           guide for AI agents and contributors (CLAUDE.md imports it)
 ├── ARCHITECTURE.md     Architecture + connection diagrams
@@ -1128,7 +1128,7 @@ SpySWAT/
 
 ```bash
 pytest tests/ -q
-# 721 passed, 15 skipped (~4 min on Windows)
+# 741 passed, 15 skipped (~4 min on Windows)
 ```
 
 Skipped on Windows: tests that use a POSIX script as a fake SWAT executable (`tests/test_run.py`, `tests/test_working_folder.py`) and SALib tests when SALib is not installed.
@@ -1148,4 +1148,4 @@ Skipped on Windows: tests that use a POSIX script as a fake SWAT executable (`te
 
 ---
 
-*SpySWAT v0.3.1 · [CHANGELOG](CHANGELOG.md) · [Vietnamese](README_VI.md) · [Architecture](ARCHITECTURE.md) · [AGENTS](AGENTS.md)*
+*SpySWAT v0.3.2 · [CHANGELOG](CHANGELOG.md) · [Vietnamese](README_VI.md) · [Architecture](ARCHITECTURE.md) · [AGENTS](AGENTS.md)*

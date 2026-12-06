@@ -5,7 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased]
+## [0.3.2] – 2026-12-06
+
+SCEN-CLEANUP-1 follow-up (`scen-cleanup-2`) and team workflow harness v4.0 sync (`harn-4`).
 
 ### Added
 
