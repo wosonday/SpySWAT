@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `Weather.writePcp()` wrote rain of 1000 mm/day or more in six characters. SWAT reads five
+  (`f5.1`), so every later gauge on that line was shifted and floods could grow more than tenfold.
+  Such values are now written as `1199.`; a value that cannot fit raises `ValueError`. Rerun
+  simulations whose rain input reaches 1000 mm/day.
+
 ## [0.3.2] – 2026-12-06
 
 SCEN-CLEANUP-1 follow-up (`scen-cleanup-2`) and team workflow harness v4.0 sync (`harn-4`).

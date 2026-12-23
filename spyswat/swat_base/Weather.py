@@ -9,6 +9,20 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
+def format_rain(value: float) -> str:
+    """Write daily rain in the five characters that SWAT reads (f5.1).
+
+    1000 mm or more needs six characters with a decimal and would shift every
+    later gauge on the line, so it is written without one, such as "1199.".
+    """
+    text = f"{value:05.1f}"
+    if len(text) > 5:
+        text = f"{value:.0f}."
+    if len(text) != 5:
+        raise ValueError(f"Rain {value} mm does not fit in five characters")
+    return text
+
+
 class Weather():
     def __init__(self, masterFile):
 
@@ -117,18 +131,18 @@ class Weather():
             date_range = pd.date_range(date, periods=data_all.shape[0], freq="D").strftime('%Y%j')
             logger.info(f"[writePcp] Date range: {date_range[0]} → {date_range[-1]} ({len(date_range)} days)")
 
-            # Warn if any value exceeds fixed-width format limit
+            # Such rain is rare; it may be a unit or bias-correction error.
             max_val = data_all.max()
             if max_val >= 1000.0:
                 logger.warning(
-                    f"[writePcp] Max PCP value = {max_val:.1f} mm — exceeds 05.1f format (max 999.9). "
-                    f"Output file may have corrupted columns."
+                    f"[writePcp] Max PCP value = {max_val:.1f} mm. "
+                    f"Values of 1000 mm or more are written without a decimal; check the input."
                 )
 
             for i, date in enumerate(date_range):
                 f.write(f"{date}")
                 for val in data_all[i]:
-                    f.write(f"{val:05.1f}")
+                    f.write(format_rain(val))
                 f.write("\n")
 
         logger.info(f"[writePcp] Done — wrote {fname}")
