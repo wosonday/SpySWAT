@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Repository only, not part of the package: team workflow harness synced to v4.2 (`harn-5`).
+
 ### Fixed
 
 - `Weather.writePcp()` wrote rain of 1000 mm/day or more in six characters. SWAT reads five

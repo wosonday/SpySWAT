@@ -1,8 +1,9 @@
 ---
-description: Read-only repository researcher and long-log summarizer (opencode-go/deepseek-v4.1-flash).
-mode: subagent
-# Optional: pin a verified Go explore model from `opencode models`:
-# model: opencode-go/deepseek-v4.1-flash
+description: Read-only repository researcher and long-log summarizer (OpenCode Free only).
+# `all` lets `opencode run --agent explore` start it directly; no other profile may spawn subagents.
+mode: all
+# Free endpoint. Never drop the -free suffix: the ID without it is pay-as-you-go.
+model: opencode/deepseek-v4.1-flash-free
 permission:
   "*": deny
   read: allow

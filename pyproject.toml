@@ -48,10 +48,15 @@ include = [
 ]
 exclude = [
     "__pycache__",
+    "/tests/test_codex_profiles.py",
+    "/tests/test_guardrail_examples.py",
     "/tests/test_harness_markdown.py",
     "/tests/test_harness_routing.py",
-    "/tests/test_guardrail_examples.py",
     "/tests/test_skill_routing.py",
+    "/tests/test_snc.py",
+    "/tests/test_templates.py",
+    "/tests/test_verification_layers.py",
+    "/tests/test_wsl_agent_impl.py",
 ]
 
 [tool.pytest.ini_options]

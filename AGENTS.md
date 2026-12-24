@@ -1,6 +1,6 @@
 # SpySWAT — Agent Guide
 
-> Version: 0.3.2 | Updated: 2026-12-06 (team workflow v4.0)
+> Version: 0.3.2 | Updated: 2026-12-24 (team workflow v4.2)
 
 Orientation for AI agents (Claude Code, Codex, OpenCode, GitHub Copilot, Gemini via `agy`)
 and developers working in the SpySWAT codebase. **Project rules in this file win over the
@@ -76,18 +76,14 @@ docs/
 ├── sample_run_single.py / sample_run_parallel.py / sample_run_scenarios.py
 ├── SYSTEM_DESIGN_EN.md / _VI.md   ← historical design audit (see banner inside)
 ├── SETUP-WINDOWS.md               ← SpySWAT-only Windows setup and session tracking
-├── README.md, HARNESS-LINT.md     ← harness index and lint guide (English)
-├── OPENCODE-WORKERS-REVIEWER.md, NVIDIA-BACKGROUND.md, SKILL-ROUTING.md
-│                                   ← model roles, background safety, skill routing
-├── CLAUDE-ARCHITECT-CEO.md, CODEX-ENGINEERING.md, AGY-GEMINI-OPUS.md,
-│   GEMINI-API-CLI.md, COPILOT-GIT.md, AGM-0.4.0-GUIDE.md,
-│   WINDOWS-AGENT-RUNTIME.md, CONTEXT-ROTATION.md, ESLINT-CI-GUARDRAILS.md
-│                                   ← per-model, API offload and runtime guides
-└── superpowers/                   ← routing design + plan history (2026-11-20)
-AGENTS-TUTORIAL.md, BOT-CEO.md,     ← team workflow (Vietnamese, v4.0) at the repository root,
-HERDR-CORE-BOT.md, AGM-UPGRADE-SPEC.md   laid out like the shared harness
-.opencode/agents/                   ← OpenCode role permissions (worker-*, auditor, reviewer,
-                                       explore)
+├── superpowers/                   ← SpySWAT designs and plans
+└── other *.md                     ← shared harness guides (index: docs/README.md)
+AGENTS-TUTORIAL.md, BOT-CEO.md,     ← team workflow (Vietnamese, v4.2), laid out like the
+HERDR-CORE-BOT.md                      shared harness
+scripts/, templates/                ← harness gates: check_guardrails.py, lint_harness.py,
+                                       check_brief.py, check_review.py, ratchet_report.py
+archive/superpowers/                ← harness design history, for reference only
+.opencode/agents/                   ← OpenCode role permissions (worker-fast, explore, ...)
 .agents/                            ← per-task notebook, shared memory & bot.env (see below)
 ```
 
@@ -238,106 +234,136 @@ See `docs/sample_run_scenarios.py`.
 ## Commands
 
 ```bash
-pip install -e .             # or: uv sync
-pytest tests/ -q             # measured on main b7acadf: 721 passed, 15 skipped (~4 min on Windows)
+pip install -e .                    # or: uv sync
+python -m pytest tests/ -q          # 833 passed, 15 skipped on Windows (2026-12-24, one process per file)
 python -m spyswat --help
+python -B scripts/lint_harness.py   # after any .md change: 0 errors
 ```
 
-On Windows the skipped tests are POSIX-only fake-executable tests (`tests/test_run.py`,
-`tests/test_working_folder.py`)
-and SALib tests when SALib is not installed.
-
-Of the 721 passing tests on that baseline, 97 were harness lint tests (now **104** harness tests after the v4.0 sync: `tests/test_harness_*.py`, `tests/test_guardrail_examples.py`, `tests/test_skill_routing.py`) that check the harness documents; they stay in the repository but are excluded from the sdist.
+- 645 tests cover the library. The other 188 check the harness (`tests/test_harness_*.py`,
+  `test_guardrail_examples.py`, `test_skill_routing.py`, `test_snc.py`, `test_templates.py`,
+  `test_verification_layers.py`, `test_codex_profiles.py`, `test_wsl_agent_impl.py`) and are left out
+  of the sdist. `test_wsl_agent_impl.py` starts WSL `Ubuntu-D` and skips when it is missing.
+- The skipped tests on Windows are POSIX-only fake-executable tests (`tests/test_run.py`,
+  `tests/test_working_folder.py`) and SALib tests when SALib is not installed.
+- `test_scenarios.py`, `test_calib_manager.py` and `test_working_folder.py` start worker processes and
+  take minutes. Run test files in separate processes at the same time.
 
 ---
 
-## Agent team workflow
+## Agent team workflow (v4.2)
 
-Full guide (Vietnamese, v4.0): [`AGENTS-TUTORIAL.md`](AGENTS-TUTORIAL.md);
-background orchestration (`agm` 0.7.0 + `hc` + Understand-Anything `.ua/` + Shared Memory):
-[`HERDR-CORE-BOT.md`](HERDR-CORE-BOT.md);
-optional multi-lane scaling (`BOT-CEO` + `BRANCHES.md` if ever split into parallel lanes):
-[`BOT-CEO.md`](BOT-CEO.md);
-per-model startup, permissions, skill routing, code hygiene and quota guides:
-[`docs/README.md`](docs/README.md);
-Windows setup and session tracking:
-[`docs/SETUP-WINDOWS.md`](docs/SETUP-WINDOWS.md).
-SpySWAT currently uses the **single-lane** workflow below. The rules below are the binding
-summary for this repo.
+SpySWAT uses the harness's default **four-role, single-stream** mode. This section is the binding
+summary for this repo. Each topic has one source; open it when you need it:
 
-### Roles, Ponytail and permissions
+| Topic | Source |
+|---|---|
+| Rules, permissions, release gate (Vietnamese) | [`AGENTS-TUTORIAL.md`](AGENTS-TUTORIAL.md) |
+| Four-role flow on Windows and WSL (Vietnamese) | [`docs/AGM-TEAM.md`](docs/AGM-TEAM.md) |
+| Roles and models, OpenCode Free-only policy | [`docs/OPENCODE-WORKERS-REVIEWER.md`](docs/OPENCODE-WORKERS-REVIEWER.md) |
+| `agy` models and reviewer order | [`docs/AGY-GEMINI-OPUS.md`](docs/AGY-GEMINI-OPUS.md) |
+| Native Codex on Windows and WSL | [`docs/CODEX-ENGINEERING.md`](docs/CODEX-ENGINEERING.md) |
+| Skills, SNC tiers, Task Brief format | [`docs/SKILL-ROUTING.md`](docs/SKILL-ROUTING.md) |
+| Verification layers and ratchet | [`docs/VERIFICATION-LAYERS.md`](docs/VERIFICATION-LAYERS.md) |
+| `agm` 0.12.0, `hc`, context rotation | [`docs/AGM-0.4.0-GUIDE.md`](docs/AGM-0.4.0-GUIDE.md), [`HERDR-CORE-BOT.md`](HERDR-CORE-BOT.md), [`docs/CONTEXT-ROTATION.md`](docs/CONTEXT-ROTATION.md) |
+| Setup and session tracking on this project | [`docs/SETUP-WINDOWS.md`](docs/SETUP-WINDOWS.md) |
+| Opt-in modes: one person with `agy`; several lanes with `copilot-git` | [`docs/DIRECT-MODE.md`](docs/DIRECT-MODE.md); [`BOT-CEO.md`](BOT-CEO.md), [`docs/COPILOT-GIT.md`](docs/COPILOT-GIT.md) |
 
-| Role | Model / tool | Ponytail | Rights | Job |
-|---|---|---|---|---|
-| Architect / BOT-CEO | Opus 5.5 (extra effort) or Fable 5.2, Claude Code (`agm manage`) | `lite` / `off` | Read-only on source; **sole writer** of `.agents/memory/published/`, `HANDOFF.md`, `.ua/` (batch `/understand`), and `decisions/` | Plan, risks, acceptance criteria; hard diagnoses; approve/publish memory; `READY` before release. **Owns the AI budget**: checks `agm quota --refresh` & Go Console, never enables Extra Usage. **Only regular Claude Code role** |
-| Sparring / Pre-review | Opus High via `agy` (`--mode plan --sandbox`, keep `conversation_id`) | `off` / `lite` (design), `full` (review) | Read-only; proposes/flags conflicts in `.agents/memory/inbox/` | Optional plan sparring and diff pre-check before formal review to conserve Claude tokens |
-| Reviewer (default) | `agy` `gemini-4-hydrogen-high` (`--mode plan --sandbox`, `REVIEW-INPUT.md`; user decision 2026-11-24) → `gemini-4-neon-high` for high-risk or Hydrogen-authored code → Claude Opus only if Neon fails; OpenCode `opencode-go/deepseek-v4-pro` fallback | `full` | Read-only on product code; writes `.agents/reviews/` and `.agents/memory/inbox/` | `PASS` / `FAIL` with Critical / Major / Minor findings, `file:line`, code hygiene check, and `Đối tượng: HEAD <sha>`. Never self-reviews own model family on high-risk changes |
-| Manager | Codex CLI (`codex-mgr`, `openai/gpt-6.1-sol`) | `lite` (plan), `full` (patch) | Coordination files (`tasks/`, `reports/`, `decisions/`, `memory/inbox/`), hard engineering/surgical patches | Score tasks with SNC rubric (`0–6`), resolve `skills:` & `skill_refs:`, dispatch workers, hand off verified branch + final SHA to Copilot |
-| Technical Advisor & Harness Optimizer | Gemini Argon (`gemini-4-argon-medium`/`high` via `agy`, `argon-adv`) | `off` / `lite` (analysis), `full` (edit) | Read-only analysis; writes harness/coordination files in its own worktree when tasked | Independent technical advice; analyses recurring session issues to optimize harnessing between sessions |
-| Git Version Manager | GitHub Copilot CLI (`copilot-git`, 1 instance) | `off` | Merge verified final SHA onto `main`, revert/rollback, clean merged/clean worktrees & branches | Serial integration of verified branches and post-merge audit re-run; rejects unauthorized edits to `published/` or `.ua/`. Never edits business logic; push/tag/release require user approval |
-| Docs Updater | **Lightweight first:** `agy` `gemini-3.8-flash-medium` / `gemini-4-hydrogen-low` (`gemini-4-hydrogen-medium` only for long architecture docs) | `off` / `lite` | Docs files (`README*`, `docs/**`), `.agents/reports/<ID>.md` + append `log/<ID>.md` | Updates affected docs & final report **after Reviewer passes and before Copilot handoff**; commits `<ID>: docs: ...` on the task branch |
-| Worker | OpenCode in `.wt/<ID>` (`w-<id>-<n>`); `worker-fast`/`worker-mid` → `opencode-go/deepseek-v4.1-flash`, `worker-strong` → `opencode-go/deepseek-v4-pro` after qualification; approved `:free`/local fallback | 5-line compact rules (no `ultra`) | Edit only `files_allowed` in `tasks/<ID>.md` + append `log/<ID>.md` | Implement scoped task + tests; escalate on 2 fails (`nhanh → vừa → mạnh` / Codex). Never spawns agents, merges, or edits `published/` / `.ua/` |
-| Researcher & Log Summarizer | `agy` (`gemini-3.8-flash-low`) or `gemini-api`; OpenCode `explore` (`opencode-go/deepseek-v4.1-flash`) for repo/logs | `off` | Read-only | Locations and evidence (`file:line` or URLs); summarise long test/build logs |
-| Auditor & Pre-check | Scripts/CI first (`pytest`, `lint_harness.py`, `git diff --check`); approved free/local model only to interpret output | `off` | Run commands, write `log/<ID>.md`, no product source edits | Run `pytest`, diff scope/hygiene checks (block `# noqa`/`# type: ignore`/bare `except:` and unauthorized `published/`/`.ua/` edits) before Reviewer |
-| Background (optional) | NVIDIA Kimi / Mistral / Nemotron (`docs/NVIDIA-BACKGROUND.md`) | — | **Read-only, writes nothing**, at most 1 task, never a merge gate | Non-urgent synthesis of code/docs/logs; CEO re-checks SHA before using output |
+### Roles and permissions
 
-- **Advisory offload (`gemini-api`):** `docs/GEMINI-API-CLI.md` runs on a separate `GEMINI_API_KEY` pool for heavy PDF/screenshot/log `analyze`, crawl summarization, `transcribe`, or background `deep-research`. Advisory only (never replaces `Reviewer` or `Audit`), and **never** send real watershed data or secrets via a free-tier key.
-- **Skill routing (`docs/SKILL-ROUTING.md`):** Defaults to **one workflow + one domain skill** (not a hard 2-skill cap); score complexity with SNC (`0–6`), record `phase`, `work_type`, `ponytail`, comma-separated `skills:`, verified `skill_refs:`, and any `skill_reason:` in `tasks/<ID>.md`. Always retain `verification-before-completion`.
-- **Context & Shared Knowledge:** Do not forward raw chat history between agents. Query **Understand-Anything (`.ua/`)** before deep code reads (workers receive scoped file lists or read-only MCP queries, never full JSON dumps). Only Claude CEO updates `.agents/memory/published/` and runs batch incremental `/understand` on `main`. Never turn on Ponytail `ultra` by default.
+| Role | Model / tool | May write | Job |
+|---|---|---|---|
+| Coordinator / Architect | Opus (Claude Code, or `agy-3p` `claude-opus-5-5-high`) or an `agy` Orchestrator, as the user chooses. Ponytail `off`/`lite` | `.agents/tasks/`, `.agents/decisions/`; only publisher of `.agents/memory/published/`, `.agents/memory/HANDOFF.md` and `.ua/` | Plans, briefs, acceptance criteria, AI budget, hard diagnoses. Read-only on product source |
+| Integrator | Codex Windows (`openai/gpt-6.3-astra`, terminal `codex-mgr`). Ponytail `full` | `main` (merge of the reviewed SHA), `BRANCHES.md` through `agm branch set` | Merges, reruns the audit on Windows, removes merged worktrees; may coordinate one stream to save quota |
+| Worker, tier `vừa` / `mạnh` | `agy` effort `medium` (`gemini-4-hydrogen-medium`, `gemini-4-neon-medium`, `claude-sonnet-5-5-medium`) or Codex on WSL / Windows. Ponytail `full` | `files_allowed` and `.agents/log/<ID>.md` | Scoped change with tests. A Linux run never replaces the Windows run: SWAT runs on Windows |
+| Worker, tier `nhanh` | OpenCode Free (`opencode/deepseek-v4.1-flash-free`, `.opencode/agents/worker-fast.md`) | same | 1–2 leaf files that already have tests (SNC 0–1, `C = 0`) |
+| Explore | OpenCode Free `explore`, or `agy` | nothing | `file:line` evidence, log summaries |
+| Auditor | Scripts/CI; a model may only explain a failure | `.agents/log/<ID>.md` | The deterministic gate, before any review |
+| Reviewer | `agy` `gemini-4-hydrogen-high` → `gemini-4-neon-high` → read-only Codex → Claude Opus. Ponytail `full` | `.agents/reviews/`, `.agents/memory/inbox/` | Fresh read-only session at the exact SHA; every Blocker carries a `class:` |
+| Docs | `agy` `gemini-4-hydrogen-low` (`gemini-4-hydrogen-medium` for long docs) | docs, `.agents/reports/<ID>.md` | Updates affected docs after the review passes |
 
-### Code hygiene & minimal `try/except` (`docs/ESLINT-CI-GUARDRAILS.md`)
+- **Independent review means another model family, not another account.** `agy-gemini` code goes to
+  `agy-3p` or Codex; Claude code (Claude Code or `agy-3p`) goes to `agy-gemini` or Codex; Codex code goes
+  to `agy`. OpenCode Free never reviews.
+- **Budget:** run `agm quota --refresh` and `agm quota --account wsl --refresh` before a dispatch or a
+  review. Below 30% left, use another pool; below 20%, keep the rest for blockers. Extra Usage stays off.
+  OpenCode Go is cancelled: never drop the `-free` suffix, never run `openai/*` through OpenCode.
+- **Skills:** the coordinator resolves `skills:` to `skill_refs:` in the brief (`agm skills resolve`),
+  normally one workflow plus one domain skill. Workers use only those and record `skills_applied:`.
+  `verification-before-completion` always stays. Ponytail `ultra` is never the default.
+- **Unfamiliar feature (`N = 2`):** compare 2–3 established open-source implementations, licence
+  included, and record the choice in `.agents/decisions/<ID>.md` before coding.
+- **Messages are pointers** (1–3 lines, no chat history):
+  `agm send <terminal> --type ASSIGN|REPORT|ERROR|QUESTION|BLOCKED|PASS|FAIL --task <ID> "<summary; see file>"`.
+  Ask the user with `agm send user --type QUESTION --task <ID> "<question>"`.
+- **MCP:** the coordinator and reviewers mount `agm mcp`; workers mount
+  `agm mcp --role worker --skills <csv>`.
+- **Sessions:** managed Claude and Codex sessions call `agm rotate <terminal>` at 50% context (40% for
+  heavy work). Never run `agm kill` on Claude Code or Codex; only the user does.
+- **`gemini-api`** (separate quota) may read long PDFs, screenshots and logs. It is advisory, and never
+  receives real watershed data or secrets.
 
-- **Minimal `try/except`:** Allow `try/except` only at 4 core boundaries: (1) external I/O & config/file parsing (`TxtInOut`, CSV, `file.cio`), (2) explicit per-unit fault isolation at orchestrator/worker boundaries (`WorkingFolderManager`, `ScenarioBatch`, `RunLog`), (3) OS/process/signal/temp-file cleanup (`SWATRun`, `_backup_state`/`_restore_state`), and (4) edge library/UI error presentation. **Forbidden** in pure algorithmic/scoring/calibration logic (validate preconditions, use `.get()`, fail fast) and **forbidden in tests** (use `pytest.raises(...)`).
-- **Zero dead code or speculative wrappers:** Reuse existing helpers (`swat_calib` core/io/scoring); reject unused imports/vars, unreachable branches, redundant `else` after `return`/`raise`, duplicate blocks, and unapproved `# noqa` / `# type: ignore` in feature diffs.
-- **English function naming:** Start with a clear action verb (`get`, `fetch`, `create`, `update`, `calculate`, `validate`, `format`) or boolean prefix (`is`, `has`, `can`, `should`), use Python `snake_case`, avoid cryptic abbreviations or vague names (`handleData`, `doWork`), avoid repeating class/module prefixes, and match singular/plural consistently.
+### Code hygiene
 
-### Communication and session rules (`agm` 0.7.0 / `hc`)
+- **`try/except` only at four boundaries, marked on the `try:` line** so the gate can check it (`GUARD007`):
+  - `# boundary: io` or `# boundary: parse`: TxtInOut, CSV and `file.cio` files;
+  - `# boundary: orchestration`: `WorkingFolderManager`, `ScenarioBatch`, `RunLog`, where one failed unit
+    must not stop the others;
+  - `# boundary: process`: `SWATRun`, backup/restore, temp-file cleanup;
+  - `# boundary: ui`: errors shown to the user.
 
-- Send pointer (1–3 lines, no chat history): `agm send <terminal> --type GIAO|"BÁO CÁO"|LỖI|HỎI|CHẶN|ĐẠT|"CHƯA ĐẠT" --task <ID> "<1-3 lines>"` (English codes `ASSIGN|REPORT|ERROR|QUESTION|BLOCKED|PASS|FAIL` also accepted).
-- Ask the user: `agm send user --type HỎI --task <ID> "<question>"`. Check inbox: `agm inbox --json`.
-- Health, budget & `BRANCHES.md`: run `agm quota --refresh` and `agm sys --check` before dispatch; check delegated authority via `agm approval check`; update `BRANCHES.md` only via `agm branch set` / `agm_branch_update` (workers rejected; guard checks clean worktree, matching `head`, and `review=... @<sha>`).
-- MCP scoping: managers/reviewers mount full `agm mcp` (10 tools + `skill://` resources); workers mount at most `agm mcp --role worker` (no `agm_spawn` or `agm_branch_update`).
-- Context rotation (`docs/CONTEXT-ROTATION.md`): managed Claude CEO & Codex High sessions proactively call `agm rotate <terminal>` at **50%** (40% for long/heavy tasks; daemon `interactive_ctx_rotate = 50`); workers retain fallback `ctx_rotate = 70`. **Never run `agm kill` on Claude Code or Codex** — user-only with `y` confirmation.
-- Terminal names (`agm` / `hc`): lowercase `a-z0-9_-`, max 32 chars (`arch`, `sparring`, `review`, `codex-mgr`, `argon-adv`, `docs-hyd`, `copilot-git`, `w-<id>-<n>`). Use lowercase task IDs when running via `agm`/`hc`.
+  Never in scoring, calibration or other pure logic (check inputs first, use `.get()`, fail fast), and
+  never in tests (use `pytest.raises`, `GUARD006`). The gate reads every `try` in a changed file, and older
+  modules are not marked yet: mark the blocks of a file you touch in a separate commit.
+- **No dead code or speculative wrappers:** reuse the helpers in `core/`, `io/` and `calibration/scoring.py`.
+  Remove unused imports and variables, unreachable branches and commented-out code.
+- **Names:** English, verb first (`get`, `create`, `calculate`, `validate`) or `is`/`has`/`can`/`should`,
+  `snake_case`, no cryptic abbreviations, no repeated class or module prefix.
+- **No new suppressions** (`# noqa`, `# type: ignore`) and no edits to `[tool.pytest]`, `[tool.ruff]`, CI
+  files or `scripts/check_guardrails.py` on a feature branch.
 
-### The `.agents/` notebook & shared memory
+### The `.agents/` notebook
 
 ```
 .agents/
-  memory/
-    published/          decisions.md, invariants.md, gotchas.md   (Claude CEO only)
-    HANDOFF.md          <= 30 lines active session handoff         (Claude CEO only)
-    inbox/              <ID>-<agent>.md proposals / conflicts     (Codex/agy; CEO deletes after triage)
-  tasks/<ID>.md         spec: goal, files_allowed, tier, phase, ponytail, skills, skill_refs, verify
-  log/<ID>.md           append-only work/audit/docs log + Long-term finding
-  reviews/<ID>-<n>.md   review round n: PASS/FAIL, Đối tượng: HEAD <sha>, findings
-  decisions/<ID>.md     design decisions, risks, harness tuning   (Architect / Manager / Argon)
-  reports/<ID>.md       final branch report + quota/retro items   (Docs / Manager)
-  templates/            copy these to start a file
+  tasks/<ID>.md         brief: machine-read fields, goal, files_allowed, verify
+  log/<ID>.md           append-only: changes, checks with counts, skills_applied, friction, rework
+  reviews/<ID>-<n>.md   Đối tượng: HEAD <sha>, verdict, Blockers with class:
+  decisions/<ID>.md     design decisions and risks
+  reports/<ID>.md       final branch report
+  memory/published/     decisions.md, invariants.md, gotchas.md (coordinator only)
+  memory/HANDOFF.md     at most 30 lines of open state (coordinator only)
+  memory/inbox/         <ID>-<agent>.md proposals and conflicts, deleted after triage
+  templates/            copy one of these to start a file
 ```
 
-*(Runtime-only dirs `.agents/handoff/` — auto-excluded via `git info/exclude` by `agm` — and `.agents/.runtime/` are never committed.)*
+- One writer per file. Workers never edit `tasks/`, `memory/published/`, `.ua/` or `BRANCHES.md`.
+- Correct a log by adding an entry, never by rewriting. Durable content goes in files, not in messages.
+- Task IDs are lowercase `a-z0-9_-`, at most 27 characters. Worktrees live in `.wt/<ID>`, branches are
+  `feat/<ID>` or `fix/<ID>`, and commit messages start with `<ID>:`.
 
-- **One writer per file.** Workers never edit `tasks/`, `memory/published/`, `.ua/`, or `BRANCHES.md`; they propose findings in `log/`.
-- **Logs are append-only.** Correct by adding an entry, never by rewriting.
-- **Commit early and small**, code/docs and the matching log entry together; messages start with `<ID>:` (docs updates use `<ID>: docs: ...`).
-- **Durable content goes in files; messages are pointers** (1–3 lines, path to the file).
+### Gate order
 
-### Handoff check (every handoff)
+1. **Brief** from `.agents/templates/task.md`; `python -B templates/check_brief.py .agents/tasks/<ID>.md` passes.
+2. **Work** in small commits, code and its log entry together; `git status` is clean at handoff.
+3. **Audit** by scripts, with the same counts as the log: the tests named in the brief (the full suite
+   before a merge), `python -B scripts/lint_harness.py` when docs changed, and
 
-1. `git status` is clean (including `.md` files).
-2. `git diff --stat main...HEAD` and `git log --oneline main..HEAD` match `tasks/<ID>.md` scope and the "Files changed" list in `log/<ID>.md`, and touch neither `.agents/memory/published/` nor `.ua/` (non-CEO branches).
-3. Auditor reruns the commands recorded in the log (`pytest tests/ -q`, `python -B scripts/lint_harness.py` if docs changed) and gets the same result.
-4. Reviewer reads `tasks/<ID>.md`, `log/<ID>.md`, `git diff main...HEAD`, `.ua/` impact, and `.agents/memory/published/` (no worker chat history) and records `Đối tượng: HEAD <sha>`.
-5. Docs Updater (`gemini-3.8-flash-medium` / `hydrogen-low`; `hydrogen-medium` for long architecture docs) commits affected doc edits, `.agents/reports/<ID>.md`, and `log/<ID>.md` on the branch before Manager hands off the final SHA to `copilot-git`.
+   ```bash
+   python -B scripts/check_guardrails.py --base main --head HEAD --files-allowed .agents/tasks/<ID>.md --commit-prefix "<ID>:" --check-test-try --check-try-boundary
+   ```
 
-### Release gate (in order)
+4. **Review** at that SHA, checked with
+   `python -B templates/check_review.py .agents/reviews/<ID>-<n>.md --expected-sha <sha> --require-pass`.
+   After two failed rounds, escalate to the coordinator, then to the user.
+5. **Docs and report** on the branch. If a file outside `.agents/` changed, the reviewer confirms the new SHA.
+6. **Merge** that exact SHA into `main`, rerun the audit, remove the worktree.
+7. **Knowledge:** the coordinator moves approved `inbox/` items to `published/` and updates `HANDOFF.md`.
+   At the end of a batch, `python -B templates/ratchet_report.py .agents/reviews --logs .agents/log` shows
+   which repeated findings should become a script or a test.
+8. **Release:** the user approves every push, tag and release, after a check on a real SWAT project.
 
-Commit on the task branch → Audit `PASS ALL` (scripts/CI first) → *(optional: Sparring `agy` Opus High)* → Reviewer `PASS` (`agy` Hydrogen High / Neon High → Claude Opus escalation, OpenCode Pro fallback) → Docs & Report Update if affected → `copilot-git` merges exact final SHA into `main` & reruns Audit → CEO approves `.agents/memory/inbox/` into `published/`, updates `HANDOFF.md`, and runs batch incremental `/understand` when structure changed → **user approves the release** → verify on a real SWAT project. *(Post-session: Gemini Argon reviews major recurring issues to optimize the harness.)* A check that cannot run is reported with its reason, never as passed. Bots and workers never merge or release.
-
-### Escalation
-
-Use Sparring (`agy` Opus High) or `agy` Neon High before escalating routine reviews to Claude Code. Call the Architect (Claude Code) for structural changes, anything touching real data or security, a fix that failed twice (even after model-tier escalation), and before release. If it still fails after the Architect's diagnosis, stop and ask the user (`agm send user --type HỎI`).
+A check that cannot run is reported with its reason, never as passed.
 
 ---
 

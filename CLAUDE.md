@@ -1,41 +1,41 @@
 # CLAUDE.md
 
-Claude Code reads this file; Codex and OpenCode read `AGENTS.md`. The project rules and the
+Claude Code reads this file; Codex, OpenCode and `agy` read `AGENTS.md`. The project rules and the
 binding team-workflow summary live in `AGENTS.md`, imported here so both stay in one place:
 
 @AGENTS.md
 
 ## Claude Code specifics
 
-- **Primary role for Claude (conserve quota, Ponytail `lite`/`off`):** **Architect** (Opus 5.5 extra effort, or
-  Fable 5.2) — read-only on source code; writes `.agents/decisions/` and is the **sole writer**
-  for `.agents/memory/published/` (`decisions.md`, `invariants.md`, `gotchas.md`),
-  `.agents/memory/HANDOFF.md`, and batch incremental `/understand` updates to `.ua/`. Never enable
-  Ponytail `ultra` by default. This is the **only** regular Claude Code session (in optional
-  multi-lane mode, 1 BOT-CEO per lane per `BOT-CEO.md`).
-- **Escalation-only Reviewer:** Default review uses `agy` Gemini 4 Hydrogen High (`--mode plan --sandbox`,
-  `REVIEW-INPUT.md`); hard analysis or Hydrogen-authored code goes to Gemini 4 Neon High (`agy`);
-  OpenCode `opencode-go/deepseek-v4-pro` is the fallback (user decision 2026-11-24). Claude Code Opus 5.5
-  (high effort) is opened as Reviewer **only** when Neon cannot resolve high-risk changes (security,
-  real data, format/schema migrations, major architecture) or after 2 consecutive `FAIL`s; writes
-  `.agents/reviews/` and `.agents/memory/inbox/`.
-- **Communication & lifecycle (`agm` 0.7.0):**
-  - Send to another agent: `agm send <terminal> --type GIAO|"BÁO CÁO"|LỖI|HỎI|CHẶN|ĐẠT|"CHƯA ĐẠT" --task <ID> "<1-3 lines>"`
-  - Ask the user: `agm send user --type HỎI --task <ID> "<question>"`
-  - Check inbox / health / branch: `agm inbox --json`, `agm sys --check`, `agm approval check <action>`, `agm branch get|set`
-  - Mount full `agm mcp` (10 tools + `skill://` resources) for manager/reviewer; workers mount at most `agm mcp --role worker` (no `agm_spawn` or `agm_branch_update`).
-  - Context rotation (`docs/CONTEXT-ROTATION.md`): proactively call `agm rotate <terminal>` at **50%** (40% for heavy tasks; `interactive_ctx_rotate = 50`). Never run `agm kill` on Claude or Codex sessions (user-only).
-- **AI budget (v4.0):** as Architect/BOT-CEO, allocate per task and keep a review/rework
-  reserve; check Go in its console and `agm quota --refresh` before dispatch; never enable Extra Usage.
-  Offload heavy PDF/screenshot/log analysis or external `deep-research` to `gemini-api`
-  (`docs/GEMINI-API-CLI.md`, separate `GEMINI_API_KEY` pool; never send real data/secrets on free tier).
-  Model guide: `docs/CLAUDE-ARCHITECT-CEO.md`.
+- **Default role: Coordinator / Architect** (Opus with extra effort, or Fable 5.2; Ponytail `off`/`lite`).
+  Read-only on product source. Writes `.agents/tasks/` and `.agents/decisions/`, and is the **sole
+  publisher** of `.agents/memory/published/` (`decisions.md`, `invariants.md`, `gotchas.md`),
+  `.agents/memory/HANDOFF.md` and batch `/understand` updates to `.ua/`, unless the user names another
+  coordinator for the session. This is the only regular Claude Code session. Model guide:
+  `docs/CLAUDE-ARCHITECT-CEO.md`.
+- **Reviewer only as the last escalation** (user decision 2026-11-24): `agy` Hydrogen High, then Neon High,
+  then read-only Codex come first. Claude Opus reviews only when they cannot resolve a high-risk change
+  (security, real data, format or schema migration, major architecture) or after 2 failed rounds; it writes
+  `.agents/reviews/` and `.agents/memory/inbox/`. Claude never reviews Claude-authored code, including code
+  written through `agy-3p`.
+- **`agm` 0.12.0:**
+  - Send to another agent: `agm send <terminal> --type ASSIGN|REPORT|ERROR|QUESTION|BLOCKED|PASS|FAIL --task <ID> "<1-3 lines>"`
+  - Ask the user: `agm send user --type QUESTION --task <ID> "<question>"`
+  - Check inbox / health / approvals / branch: `agm inbox --json`, `agm sys --check`, `agm approval check <action>`, `agm branch get|set`
+  - Mount full `agm mcp` for the coordinator and reviewers; workers mount at most
+    `agm mcp --role worker --skills <csv>`.
+  - Context rotation (`docs/CONTEXT-ROTATION.md`): call `agm rotate <own-terminal>` at **50%** (40% for heavy
+    tasks). Never run `agm kill` on Claude or Codex sessions (user-only).
+- **AI budget:** run `agm quota --refresh` and `agm quota --account wsl --refresh` before each dispatch, keep a
+  reserve for review and rework, and never enable Extra Usage. Offload long PDFs, screenshots, logs and
+  external research to `gemini-api` (`docs/GEMINI-API-CLI.md`, separate `GEMINI_API_KEY` pool; never send
+  real data or secrets on the free tier).
 - **Skill routing (`docs/SKILL-ROUTING.md`):** default to **one workflow + one domain skill** (not a hard cap;
   keep `verification-before-completion` and client-mandated workflows). Record `phase`, `work_type`,
-  `ponytail`, `skills:`, `skill_refs:`, and any `skill_reason:`.
-- **When one Claude session plays every role** (no Codex/OpenCode/`agy`/`copilot` available),
-  follow the roles in order: write `tasks/<ID>.md`, implement (minimal `try/except` at 4 core boundaries
-  only, banned in tests), log, run the audit commands, review the diff against the task, update
-  affected docs, then write `reports/<ID>.md`. Say so in the report.
+  `ponytail`, `skills:`, `skill_refs:` and any `skill_reason:` in the brief, then run
+  `python -B templates/check_brief.py .agents/tasks/<ID>.md`.
+- **When one Claude session plays every role** (no Codex, OpenCode or `agy` available), follow the roles in
+  order: write `tasks/<ID>.md`, implement, log, run the gates, review the diff against the task, update
+  affected docs, then write `reports/<ID>.md`. Say in the report that no independent review ran.
 - **Commits and pushes** only when the user asks. The repository is public: apply the
   public repository rules in `AGENTS.md` before every commit.

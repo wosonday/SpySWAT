@@ -1,6 +1,6 @@
 # Decision <ID>: <title>
 
-- Date: YYYY-MM-DD · Author: <Architect | Manager | Gemini Argon>
+- Date: YYYY-MM-DD · Author: <Coordinator / Architect, model>
 - Status: proposed | accepted | superseded by <ID>
 
 ## Context

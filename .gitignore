@@ -13,6 +13,14 @@ main_test.py
 main.py
 logs/
 pytest-cache-files-*/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local secrets (public repository)
+.env
+.env.*
+!.env.example
 
 # Agent workflow (harness at the repo root and docs/): worktrees, locks, cache and bot scratch are never committed
 .wt/
@@ -22,3 +30,6 @@ pytest-cache-files-*/
 # understand-anything transient files (keep .ua/knowledge-graph.json trackable if generated)
 .ua/intermediate/
 .ua/diff-overlay.json
+
+# Local HTML reports: built from data on this machine, never published
+/reports/
