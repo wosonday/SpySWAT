@@ -72,7 +72,7 @@ def _force_remove(func, path, _):
     """onexc handler: unlock read-only files before retry (Windows PermissionError)."""
     if func not in (os.unlink, os.rmdir, os.remove):
         return
-    try:
+    try:  # boundary: process
         os.chmod(path, stat.S_IWRITE)
         func(path)
     except OSError:
@@ -102,7 +102,7 @@ def _validate_param_sets(param_sets, param_path: Optional[str]) -> None:
     swat_param = SWATParam(param_path)
     for params in param_sets:
         for key in (params or {}):
-            try:
+            try:  # boundary: parse
                 swat_param.get(key)
             except KeyError as exc:
                 raise KeyError(f"{exc.args[0]} (parameter file: {param_path})") from None
@@ -117,7 +117,7 @@ def _baseline_files(txinout: TxInOut, exts) -> List[Path]:
 
 
 def _read_manifest(worker_dir: Path) -> Optional[dict]:
-    try:
+    try:  # boundary: io
         with open(worker_dir / MANIFEST_NAME, "r", encoding="utf-8") as fh:
             data = json.load(fh)
         return data if isinstance(data, dict) else None
@@ -151,7 +151,7 @@ def _restore_worker_dir(baseline_dir: Path, worker_dir: Path,
             _copy_over(src, dst)
             n += 1
         elif dst.exists():
-            try:
+            try:  # boundary: process
                 os.chmod(dst, stat.S_IREAD | stat.S_IWRITE)
                 dst.unlink()
             except OSError:
@@ -175,14 +175,14 @@ def _worker_job(worker_dir: str, baseline_dir: str, swat_exe: str,
     def _fail(msg: str) -> WorkerResult:
         return WorkerResult(False, msg, time.perf_counter() - t0, worker_dir, None)
 
-    try:
+    try:  # boundary: orchestration
         if log_queue is not None:
             Logger.init_worker(log_queue)
 
         # 1. busy probe -------------------------------------------------
         rch = wdir / "output.rch"
         if rch.exists():
-            try:
+            try:  # boundary: io
                 with open(rch, "ab"):
                     pass
             except PermissionError:
@@ -386,7 +386,7 @@ class WorkingFolderManager:
         done_count = 0
 
         executor = concurrent.futures.ProcessPoolExecutor(max_workers=n)
-        try:
+        try:  # boundary: orchestration
             future_to_idx = {
                 executor.submit(
                     _worker_job,
@@ -399,7 +399,7 @@ class WorkingFolderManager:
             for future in concurrent.futures.as_completed(future_to_idx):
                 i = future_to_idx[future]
                 done_count += 1
-                try:
+                try:  # boundary: orchestration
                     res = future.result()
                 except Exception as exc:  # broken pool, unpicklable payload, ...
                     res = WorkerResult(False, f"{type(exc).__name__}: {exc}", 0.0,

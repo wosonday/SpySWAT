@@ -85,7 +85,7 @@ class SWATProject:
         if isinstance(n_parallel, bool):
             raise ValueError(f"n_parallel must be an integer >= 1, got {n_parallel!r}")
         if isinstance(n_parallel, str):
-            try:
+            try:  # boundary: parse
                 n_parallel = int(n_parallel.strip())
             except ValueError:
                 raise ValueError(
@@ -171,7 +171,7 @@ class SWATProject:
         return self._file_cio
 
     def _cio_stamp(self):
-        try:
+        try:  # boundary: io
             st = os.stat(self._file_cio.file_path)
         except OSError:
             return None
@@ -433,7 +433,7 @@ class SWATProject:
 
         constant = constant_parameters(store, param_ranges, param_names)
         usable = [n for n in param_names if n not in constant]
-        try:
+        try:  # boundary: orchestration
             sens = regression_for_store(
                 store, {name: param_ranges[name] for name in usable})
             if constant:

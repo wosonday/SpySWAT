@@ -38,7 +38,7 @@ def txinout_fingerprint(directory) -> str:
     runs its other jobs (each job's failure stays in its own result) and ``resume``
     compares the sentinel like any other value.
     """
-    try:
+    try:  # boundary: io
         stats = _input_stats(directory)
     except OSError as exc:
         return f"{UNREADABLE_PREFIX}{type(exc).__name__}"

@@ -22,7 +22,7 @@ def copy_over(src, dst, retries: int = 4) -> None:
     tmp = dst.with_name(f".{dst.name}.spyswat.tmp")
     last: Optional[Exception] = None
     for attempt in range(retries):
-        try:
+        try:  # boundary: process
             if os.path.exists(dst):
                 os.chmod(dst, stat.S_IREAD | stat.S_IWRITE)
             shutil.copyfile(src, tmp)
@@ -32,7 +32,7 @@ def copy_over(src, dst, retries: int = 4) -> None:
             last = exc
             time.sleep(0.1 * (attempt + 1))
         finally:
-            try:
+            try:  # boundary: process
                 if tmp.exists():
                     tmp.unlink()
             except OSError:
@@ -43,7 +43,7 @@ def copy_over(src, dst, retries: int = 4) -> None:
 
 def rch_signature(directory) -> Optional[Tuple[int, int]]:
     p = Path(directory) / "output.rch"
-    try:
+    try:  # boundary: io
         st = p.stat()
     except FileNotFoundError:
         return None
@@ -58,7 +58,7 @@ def stamp_output_rch(directory) -> Optional[Tuple[int, int]]:
     """
     p = Path(directory) / "output.rch"
     if p.exists():
-        try:
+        try:  # boundary: process
             os.utime(p, (_OLD_MTIME, _OLD_MTIME))
         except OSError:
             pass

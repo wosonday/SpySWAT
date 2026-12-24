@@ -361,7 +361,7 @@ class CalibrationManager:
         err: Exception | None = None
         score = None
         sim_dated = None
-        try:
+        try:  # boundary: orchestration
             sim = self._run_once_single(formatted, reach_id, output_variable)
 
             obs_aligned, sim_aligned = self._align_series(observed, sim)
@@ -373,7 +373,7 @@ class CalibrationManager:
         except Exception as e:
             err = e
         except BaseException:
-            try:
+            try:  # boundary: process
                 self._restore_state()
             except Exception as restore_err:
                 logger.error(f"Restore after interruption failed: {restore_err}")
@@ -388,7 +388,7 @@ class CalibrationManager:
 
         # Always restore baseline inputs so that relative-change methods ('r', 'a')
         # start from the original parameter values on the next iteration.
-        try:
+        try:  # boundary: process
             self._restore_state()
         except Exception as restore_err:
             if err is not None:
@@ -444,7 +444,7 @@ class CalibrationManager:
     def _add_run_to_store(self, store, run_id, *, params, status, error, score,
                           is_initial, series, site_metrics) -> None:
         """Call ``store.add_run`` without ever breaking the calibration (rule 10)."""
-        try:
+        try:  # boundary: orchestration
             store.add_run(
                 run_id, params=_raw_param_values(params), status=status, error=error,
                 score=score, is_initial=is_initial, series=series,
@@ -486,7 +486,7 @@ class CalibrationManager:
         score = None
         site_metrics = None
         sim_dated = None
-        try:
+        try:  # boundary: orchestration
             sim = self.run_once(formatted, outputs=outputs_dict)
             score, site_metrics = score_sites(
                 sim, observed_dict, metric=metric, metrics=metrics, weights=weights,
@@ -497,7 +497,7 @@ class CalibrationManager:
         except Exception as e:
             err = e
         except BaseException:
-            try:
+            try:  # boundary: process
                 self._restore_state()
             except Exception as restore_err:
                 logger.error(f"Restore after interruption failed: {restore_err}")
@@ -505,7 +505,7 @@ class CalibrationManager:
 
         # Always restore baseline inputs so that relative-change methods ('r', 'a')
         # start from the original parameter values on the next iteration.
-        try:
+        try:  # boundary: process
             self._restore_state()
         except Exception as restore_err:
             if err is not None:
@@ -531,7 +531,7 @@ class CalibrationManager:
 
     def _txinout_dir(self) -> Path | None:
         """The project's TxtInOut directory as a Path (None if it cannot be resolved)."""
-        try:
+        try:  # boundary: process
             return Path(self.project.txinout.directory)
         except TypeError:
             return None
@@ -568,7 +568,7 @@ class CalibrationManager:
         """
         if self._backup_dir is not None:
             # A previous restore failed: finish it first, never overwrite that backup.
-            try:
+            try:  # boundary: process
                 self._restore_state()
             except RuntimeError as exc:
                 raise RuntimeError(
@@ -577,7 +577,7 @@ class CalibrationManager:
                     f"files, then retry (or copy that folder's files back by hand). {exc}"
                 ) from exc
         backup = Path(tempfile.mkdtemp(prefix="spyswat_backup_"))
-        try:
+        try:  # boundary: process
             for f in self._input_files(names):
                 shutil.copyfile(f, backup / f.name)
         except Exception:
@@ -599,7 +599,7 @@ class CalibrationManager:
         dst_dir = Path(self.project.txinout.directory)
         failed = []
         for f in sorted(backup.iterdir()):
-            try:
+            try:  # boundary: process
                 _copy_over(f, dst_dir / f.name)
             except Exception as exc:
                 failed.append((f.name, exc))
@@ -675,7 +675,7 @@ class CalibrationManager:
         n_workers   = wf.n_parallel
         total_batches = (total + n_workers - 1) // n_workers
 
-        try:
+        try:  # boundary: ui
             from tqdm import tqdm
             pbar = tqdm(total=total, desc="SWAT runs", unit="run")
         except ImportError:
@@ -711,7 +711,7 @@ class CalibrationManager:
                         logger.error(f"[run_batch] Run {chunk_start + j + 1} failed "
                                      f"(worker {j+1}): {res.error}")
                     else:
-                        try:
+                        try:  # boundary: orchestration
                             w_proj = self.project.worker(j + 1)
                             sim = w_proj.Output.read_rch(
                                 columns=['RCH', 'MON', output_variable],
@@ -828,7 +828,7 @@ class CalibrationManager:
         warmup = self.warmup_end()
         extract = partial(_extract_outputs, outputs=outputs_dict)
 
-        try:
+        try:  # boundary: ui
             from tqdm import tqdm
             pbar = tqdm(total=n_live, desc="SWAT runs", unit="run")
         except ImportError:
@@ -864,7 +864,7 @@ class CalibrationManager:
                         logger.error(f"[run_batch] Run {n_replayed + idx + 1} failed "
                                      f"(worker {j + 1}): {res.error}")
                     else:
-                        try:
+                        try:  # boundary: orchestration
                             sim_dated = {
                                 key: self._to_model_dates(s, freq)
                                 for key, s in res.payload.items()
