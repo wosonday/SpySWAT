@@ -2,6 +2,8 @@
 
 ## Quyết định và mục tiêu
 
+Đây là thiết kế ngày 20/11. Kết quả tra model bên dưới thuộc thời điểm đó. Khi giao việc, dùng [bảng vai trò hiện hành](../../../AGENTS-TUTORIAL.md) và [quy tắc Free cho explore/worker-fast](../../../docs/OPENCODE-WORKERS-REVIEWER.md#dispatch-with-opencode-free).
+
 - Người dùng chọn phương án A: tận dụng model NVIDIA chậm cho công việc nền, không kéo dài luồng code → Audit → Reviewer → docs → tích hợp.
 - Bổ sung theo yêu cầu: đã mở OpenCode Go; ưu tiên các model DeepSeek phù hợp để giảm tải Codex/Claude, thay vì chỉ nói chung chung “dùng Go”.
 - Đây là thay đổi nhỏ trong bộ tài liệu harness dùng chung. Chưa triển khai scheduler, plugin hoặc thay cấu hình toàn máy.

@@ -6,7 +6,7 @@ Companion guide to [AGY-GEMINI-OPUS.md](AGY-GEMINI-OPUS.md) and [WINDOWS-AGENT-R
 
 > **Core boundaries:**
 > - **Not a code reviewer or audit gate:** `gemini-api` does not replace independent `Reviewer` (`agy` / `Codex` / `OpenCode Pro`) or deterministic `Audit` (`script/CI`, ESLint, `pytest`, `clippy`).
-> - **Separate quota pool:** Consuming tokens via `gemini-api` does not drain `agy` 5h/weekly windows, `Claude`, `Codex`, or `OpenCode Go`.
+> - **Separate quota pool:** Consuming tokens via `gemini-api` does not drain `agy` 5h/weekly windows, `Claude`, or `Codex`.
 > - **Data & secret hygiene:** Never commit `GEMINI_API_KEY` to git or paste it into prompts/logs. Never send `.env*` secrets or proprietary/customer data to a **free-tier** `GEMINI_API_KEY` (AI Studio free tier permits human review); use paid/billing-enabled AI Studio or sanitized/public inputs.
 
 ---
@@ -46,7 +46,7 @@ Get-Content .\logs\build.log -Raw | gemini-api analyze --stdin "Group errors by 
 ```
 
 - **Payload limit:** Inline `--input` requests stay under **20 MB** (base64 included, ~14 MB raw media). For larger files, upload first with `gemini-api files upload <path>` (48-hour retention) and pass `-i files/<id>`.
-- **Default model:** `gemini-4-hydrogen` (override with `-m`, e.g. `gemini-3.8-flash` or `gemini-flash-lite-latest`; inspect `gemini-api models`).
+- **Default model in CLI 0.5.0:** `gemini-4-hydrogen`. `gemini-api models` lists offline catalog IDs such as `gemini-3.8-flash` for `-m`; account availability is separate. Do not copy these IDs into `agy --model`: Antigravity has its own catalog (`agy models`).
 
 ### 2.2. Crawl / Fetch + Structured Extraction & Summarization
 
@@ -89,6 +89,8 @@ gemini-api agent status <interaction-id> --output-format json
   ```powershell
   gemini-api image "Minimalist monochrome database icon" --out ./assets/db-icon.png --no-interactive
   ```
+
+- **Free Tier image quota (observed 2026-12-06):** `image` with the default `gemini-nano-banana-2.1` can return `429` with `limit: 0` requests per day. Retrying does not help; use a billing-enabled key or another image tool.
 
 ---
 

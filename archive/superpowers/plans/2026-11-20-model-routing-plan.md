@@ -1,6 +1,6 @@
 # Kế hoạch cập nhật routing và lint harness
 
-Thiết kế: [NVIDIA nền + DeepSeek Go](../specs/2026-11-20-model-routing-design.md), đã được người dùng duyệt.
+Kế hoạch và kết quả dưới đây ghi lại đợt triển khai [NVIDIA nền + DeepSeek Go](../specs/2026-11-20-model-routing-design.md). Để kiểm vault hiện tại, dùng [lệnh và phạm vi lint](../../../docs/HARNESS-LINT.md), thay vì lấy số test hoặc số bản dịch của đợt này làm chuẩn.
 
 Skill `superpowers:writing-plans` không khả dụng trong phiên; kế hoạch được ghi trực tiếp tại đây.
 
