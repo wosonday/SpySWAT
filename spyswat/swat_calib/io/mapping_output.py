@@ -120,12 +120,12 @@ def _parse_fixed_width(path: Path, lines: List[str], first_line_no: int,
     for name, (start, end) in zip(names, colspecs):
         raw = [ln[start:end].strip() for ln in lines]
         vals = _fix_fortran_exp(raw)
-        try:
+        try:  # boundary: parse
             arr = np.array(vals, dtype=np.float64)
         except (ValueError, TypeError):
             arr = None
             for i, v in enumerate(vals):
-                try:
+                try:  # boundary: parse
                     float(v)
                 except (ValueError, TypeError):
                     raise ValueError(
