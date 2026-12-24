@@ -2,11 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make the output readers trustworthy, the package legally and technically clean, and every change
-checked automatically, without removing a documented name before 0.4.0.
+**Goal:** Remove every known way to get wrong numbers without an error, make the package legally and technically
+clean, and check every change automatically, without removing a documented name before 0.4.0.
 
-**Architecture:** Six small branches for 0.3.3, merged in this order, then one for 0.4.0. Each starts with a
-test that fails today. Task 2 marks every error boundary, which opens the gate for the later tasks.
+**Architecture:** Eight small branches for 0.3.3, merged in this order, then one for 0.4.0. Each starts with a
+test that fails today. Task 2 marks every error boundary, which opens the gate for the later tasks. Tasks 2, 2a and
+2b need no answer from the owner: start with them while Q4 is open.
 
 **Tech Stack:** Python 3.12, numpy, pandas 3, pytest, uv, ruff 0.17.8, GitHub Actions on Windows.
 
@@ -18,6 +19,8 @@ test that fails today. Task 2 marks every error boundary, which opens the gate f
 - The coordinator writes one brief per task (`.agents/tasks/<id>.md`, `skills: tdd`). Branch `fix/<id>` or
   `feat/<id>`, commits `<id>: ...`, `CHANGELOG.md` updated on the same branch.
 - Every test runs on Windows. Fixtures are synthetic: no watershed data, no personal paths.
+- SWAT rewrites `input.std`, `hyd.out` and about twenty other files at every run, not only `output.*`. A test about
+  changed inputs has to write some of them too, or it proves nothing about the real program.
 - No new `# noqa` or `# type: ignore`. Every `try` with handlers in a touched file carries `# boundary: ...`.
 - Runtime messages are in English. TxtInOut files are read and written as latin-1.
 - Gate per branch: all product tests, `lint_harness.py`, and `check_guardrails.py` as in `AGENTS.md`.
@@ -26,12 +29,14 @@ test that fails today. Task 2 marks every error boundary, which opens the gate f
 
 ## Review Focus
 
-1. HRU numbers with five digits are read correctly (task 1, `test_hru_number_with_five_digits`).
-2. A `file.cio` that ends before line 65, or has text after the numbers there, means "all variables"
+1. A `TxtInOut` in which SWAT has just run does not count as changed (task 2a,
+   `test_fingerprint_ignores_every_file_that_swat_writes`).
+2. Sessions and scenario batches written by 0.3.2 can still be continued (task 2a,
+   `test_resume_accepts_a_session_without_inputs`, `test_batch_of_0_3_2_resumes_beside_files_that_swat_writes`).
+3. HRU numbers with five digits are read correctly (task 1, `test_hru_number_with_five_digits`).
+4. A `file.cio` that ends before line 65, or has text after the numbers there, means "all variables"
    (task 1, `test_all_variables_printed`).
-3. A constant or one-value series gives a number or NaN, not an exception (task 2, `test_degenerate_series`).
-4. Every import line in the READMEs and samples keeps working (task 5, `test_documented_imports`).
-5. Sobol or Morris without SALib: the message names the extra (task 6, `test_missing_salib_names_the_extra`).
+5. Every import line in the READMEs and samples keeps working (task 5, `test_documented_imports`).
 
 ---
 
@@ -185,6 +190,81 @@ def test_a_bug_in_a_metric_is_raised(monkeypatch):
 | `visualization/_build_fig_viewer.py` | `parse_int`, `parse_float`, `parse_fig` | | | |
 
 - [ ] **Step 4: Run all product tests and the gate for the whole branch.** Expected: 0 failed, 0 violations.
+
+### Task 2a: `clean-2a-inputs` (F11, F14)
+
+**Files:**
+- Modify: `core/workingFolder_manager.py`, `core/run_state.py`, `calibration/calib_manager.py`,
+  `scenarios/signature.py`, `scenarios/batch.py`, `spyswat/swat_project.py`
+- Test: `tests/test_working_folder.py`, `tests/test_scenario_signature.py`, `tests/test_facade_resume.py`
+
+**Interfaces:**
+- Produces, in `core/workingFolder_manager.py`: `_SWAT_WRITTEN`, a `shutil.ignore_patterns` of every file SWAT writes;
+  `input_stats(directory, ignore=_SWAT_WRITTEN) -> dict[str, tuple[int, int]]`, size and `st_mtime_ns` by name;
+  `_sync_inputs(baseline_dir: Path, worker_dir: Path) -> int`, the number of files it changed.
+- Produces: `txinout_fingerprint(directory, ignore=_SWAT_WRITTEN) -> str`; the session signature gets the key
+  `txinout_inputs` with this fingerprint of the base `TxtInOut`.
+
+- [ ] **Step 1: Write six failing tests.**
+
+| Test | Situation → expected |
+|---|---|
+| `test_setup_updates_a_reused_worker_folder` | after a first `setup()` the base gets a new `pcp1.pcp`, an extra `tmp1.tmp` and loses `old.wgn`; a second project calls `setup()` → every worker folder holds exactly the input files of the base |
+| `test_fingerprint_ignores_every_file_that_swat_writes` | each file of step 2 is written in turn → same fingerprint |
+| `test_batch_of_0_3_2_resumes_beside_files_that_swat_writes` | the stored signature still counts `input.std`, as 0.3.2 did → `skipped`, also after `input.std` changes; after `pcp1.pcp` changes → `ValueError`, match `scenario 'base' inputs changed` |
+| `test_resume_refuses_changed_inputs` | resume after `input.std` appears → works; after `pcp1.pcp` changes → `ValueError`, match `TxtInOut changed since session s was written` |
+| `test_resume_accepts_a_session_without_inputs` | `txinout_inputs` is missing in `session.json`, as in 0.3.2 → resumes, and a warning contains `cannot verify` |
+| `test_sequential_runs_leave_the_inputs_unchanged` | three DDS runs → same fingerprint as before |
+
+- [ ] **Step 2: Tell inputs from files that SWAT writes.** `_SWAT_WRITTEN` holds `output*.*`, `watout.dat`, `input.std`,
+  `fin.fin`, `chan.deg`, `swat.qst`, `hyd.out`, `hourq.out`, `septic.out`, `bmp-ri.out`, `bmp-sedfil.out`,
+  `ebandtemp.out`, `monsoon_plt.out`, `weather_day.out`, `cswat_daily.txt`, `cswat_profile.txt`, `rch.dat`, `hru.dat`,
+  `sub.dat`, `rsv.dat` and the manifest. Copying a whole folder keeps using `_OUTPUT_IGNORE`.
+- [ ] **Step 3: Refresh reused worker folders.** `setup(overwrite=False)` calls `_sync_inputs` for an existing folder:
+  copy the files whose `input_stats` differ, delete those the base no longer has, log the number.
+- [ ] **Step 4: Let equal size and time mean equal content.** `copy_over` gives the copy the times of the source
+  (`os.utime` before `os.replace`), and `_backup_state` copies with `shutil.copy2`. Otherwise every sequential run
+  would look like a change.
+- [ ] **Step 5: Check the inputs on resume.** `SWATProject.calibration` compares `txinout_inputs`. Missing: warn
+  `cannot verify that TxtInOut is unchanged`. Different: `ValueError("TxtInOut changed since session <name> was
+  written: use a new session name. If it is still the same model, delete 'txinout_inputs' from the session.json of
+  that session.")`. `ScenarioBatch.run` first replaces a stored fingerprint that equals
+  `txinout_fingerprint(base, _OUTPUT_IGNORE)`, the value 0.3.2 wrote, by the new one.
+- [ ] **Step 6: Run all product tests.** Expected: 0 failed. The CHANGELOG says that worker folders follow `TxtInOut`
+  and that a session is no longer resumed after its inputs changed. Commit.
+
+### Task 2b: `clean-2b-analysis` (F12, F13, F15)
+
+**Files:**
+- Modify: `analysis/sensitivity.py`, `analysis/evaluate.py`, `docs/sample_run_single.py`
+- Test: `tests/test_sensitivity.py`, `tests/test_evaluate.py`; create `tests/test_samples.py`
+
+**Interfaces:**
+- Produces: `seed=None` as the last parameter of `morris_salib` and `sobol_method`; all four sensitivity methods take
+  the `param_ranges` forms of `calibration`.
+
+- [ ] **Step 1: Write the failing tests,** with SALib 1.6 installed.
+
+| Test | Situation → expected |
+|---|---|
+| `test_morris_ranking_does_not_depend_on_units` | score 10a / s + b, ranges (0, s) and (0, 1), five trajectories, s = 1 and s = 100 → `mu_star` 10 and 1 both times, five effects for each parameter |
+| `test_method_and_subbasins_reach_the_run[4 methods]` | range `((-0.2, 0.2), "r", [1, 2])` → every set that runs holds `"r", [1, 2]` and a value inside the range |
+| `test_salib_methods_accept_a_seed[morris_salib, sobol_method]` | `last_samples` is equal for seeds 3 and 3, not for 3 and 4 |
+| `test_period_of_a_monthly_simulation_may_end_on_the_last_day[MS, None]` | months of 2000, period 2000-07-01 to 2000-12-31 → `n` is 6; to 2001-01-01 → `ValueError`, match `after the simulation end 2000-12-31` |
+| `test_sample_run_single[daily, monthly]` | the sample with its paths moved to the test folder and `SWATProject.run` replaced by a function that writes `output.rch` → the printed table holds `calib` and `valid` |
+
+- [ ] **Step 2: Correct Morris.** An effect is the change of the score divided by the change of the parameter as a share
+  of its range. Base levels come from the lower half, `rng.choice(n_levels // 2, n_params) / (n_levels - 1)`, so base
+  plus delta stays within 0 to 1 and the clipping goes.
+- [ ] **Step 3: Read the ranges like `calibration`.** Each method starts with `self._manager._parse_spec(param_ranges)`
+  and builds its sets with `self._manager._format_params(values, methods, subbasins)`. Pass `seed` to the SALib
+  sampler, and import only `SALib.sample.sobol`.
+- [ ] **Step 4: Correct the end of a monthly simulation.** In `evaluate`, with monthly print, add
+  `pd.offsets.MonthEnd(0)` to the last date before the periods are checked.
+- [ ] **Step 5: Correct the sample.** Step 6 of the sample sets
+  `sim.index = project.get_date_range(project.FileCIO.get_iprint())`.
+- [ ] **Step 6: Run all product tests.** Expected: 0 failed. The CHANGELOG says that `mu`, `mu_star` and `sigma` of
+  `morris` now describe the whole range and cannot be compared with older results. Commit.
 
 ### Task 3: `clean-3-licence` (F2, F4; needs Q1 and Q7)
 

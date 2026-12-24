@@ -13,8 +13,10 @@
 
 ## Verdicts
 - Auditor (scripts): 30 findings, all in mirrored files
-- Reviewer: pending; the change was written by Claude, so `agy-gemini` or Codex reviews it
+- Reviewer, `agy` `gemini-4-hydrogen-high` (the change was written by Claude): rounds 1 and 2 PASS without a Blocker,
+  round 3 on the added findings pending; `.agents/reviews/harn-5-<n>.md`
 - Merge into `main`: pending
 
 ## Remaining work
-- Answers to Q1 to Q7 of the audit before the cleanup starts.
+- Answers to Q1 to Q7 of the audit. Tasks 2, 2a and 2b of the plan need none and come first: they remove two ways to get
+  wrong numbers without an error.

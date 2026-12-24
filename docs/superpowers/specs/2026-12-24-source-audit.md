@@ -2,19 +2,24 @@
 
 Date: 2026-12-24. Status: findings for the owner's decision. Nothing under `spyswat/` was changed.
 Audited: commit `e7db67d` (0.3.2 plus the rain-width fix in `Weather.writePcp`); line numbers refer to it.
+F11 to F15 were added on the same day, after every step of the documented API had been used on a synthetic project.
 Plan: [source cleanup](../plans/2026-12-24-source-cleanup.md).
 
 ## In short
 
-The calibration, scenario and storage code is in good shape: 645 product tests pass, 78 % of statements
-and branches are covered, 0.4 % is duplicated. The problems are elsewhere:
+The calibration, scenario and storage code is well tested: 645 product tests pass, 78 % of statements and
+branches are covered, 0.4 % is duplicated. Three defects still give wrong numbers without an error, and two of
+them are in that code:
 
-1. **The output readers can return wrong numbers without an error** (F1). Worst case: when `file.cio`
-   selects which variables SWAT prints, `read_rch(columns="FLOW_OUTcms")` can return another variable.
+1. **Parallel runs can use old inputs** (F11): change a file in `TxtInOut`, keep `working_dir`, and the worker
+   folders still hold the old file. Resuming an old session hides it as well.
+2. **The default Morris ranking depends on the units of the parameters** (F12).
+3. **The output readers can return another variable** (F1), when `file.cio` selects which variables SWAT prints.
    Flow read from a project that prints all variables is not affected.
-2. **The package is labelled MIT and ships two GPL files** (F2).
-3. **`import spyswat` changes the plot settings of the user's session** (F3).
-4. **Nothing checks the code automatically** (F5): no CI, no linter, 15 tests that never run on Windows.
+
+Then: the package is labelled MIT and ships two GPL files (F2), `import spyswat` changes the plot settings of the
+user's session (F3), and nothing checks the code automatically (F5): no CI, no linter, 15 tests that never run on
+Windows.
 
 ## Decisions needed from the owner
 
@@ -34,6 +39,8 @@ Priority = (impact + risk) × (6 − effort), each from 1 to 5.
 
 | | Finding | Impact | Risk | Effort | Priority | Task |
 |---|---|---|---|---|---|---|
+| F12 | Morris ranking depends on units | 4 | 5 | 1 | 45 | 2b |
+| F11 | Parallel runs use old inputs | 5 | 5 | 2 | 40 | 2a |
 | F1 | Output readers return wrong values or fail | 5 | 5 | 2 | 40 | 1 |
 | F2 | GPL files in a package labelled MIT | 2 | 5 | 1 | 35 | 3 |
 | F3 | Importing the package has side effects | 4 | 3 | 1 | 35 | 5 |
@@ -41,6 +48,9 @@ Priority = (impact + risk) × (6 − effort), each from 1 to 5.
 | F5 | No automatic check | 4 | 4 | 2 | 32 | 6 |
 | F6 | Local files in the public repository | 2 | 4 | 1 | 30 | 4 |
 | F7 | Hidden errors, unmarked `try` blocks | 3 | 4 | 2 | 28 | 2 |
+| F13 | The sample stops, sensitivity refuses a documented form | 3 | 2 | 1 | 25 | 2b |
+| F14 | A stored scenario batch cannot be continued | 3 | 2 | 1 | 25 | 2a |
+| F15 | Monthly models refuse the last day of the simulation | 3 | 2 | 1 | 25 | 2b |
 | F9 | Unused code | 2 | 2 | 2 | 16 | 7 |
 | F8 | One new process pool per chunk | 4 | 1 | 3 | 15 | own plan |
 | F10 | 19 functions over 100 lines | 3 | 2 | 3 | 15 | own plan |
@@ -110,6 +120,47 @@ about 8 minutes in a calibration of 500 runs. `ScenarioBatch` already keeps one 
 - Private: `FileMapping._get_subbasin_file`, `_get_reservoir_file`, `SUBBASIN_MAPPING`, `RESERVOIR_MAPPING`,
   `get_muti_colspecs`.
 
+### F11. Old inputs in parallel runs
+
+`WorkingFolderManager.setup(overwrite=False)` keeps an existing `TxInOut<i>` folder
+(`workingFolder_manager.py:295`). Only `file.cio`, the parameter files and the overlays are refreshed before a
+run. Mean flow at one reach of the synthetic project:
+
+| | Sequential run | Parallel run |
+|---|---|---|
+| before | 52.301 | 52.301 |
+| `pcp1.pcp` replaced | 63.980 | **52.301** |
+| then `project.WorkingFolder.setup(overwrite=True)` | 63.980 | 63.980 |
+
+`session.json` holds no trace of the inputs, so `resume=True` also returns the runs made with the old rain. By the
+code, another `txinout_dir` with the same `working_dir` has the same effect; this was not measured. Until it is
+fixed: call `setup(overwrite=True)` after every change of the inputs and use a new session name.
+
+### F12. Morris
+
+`morris_method` divides the change of the score by the change of the parameter in its own units
+(`sensitivity.py:327`). For the score 10a + b, `mu_star` of a is 10.0 with the range 0 to 1 and 0.1 with the range
+0 to 100, so parameters with a wide range, such as `CN2` or `GW_DELAY`, are ranked too low. Half of the base levels
+are also cut off at the upper bound (line 376): with the default four levels, one step in four changes nothing.
+`morris_salib`, `sobol`, `oat` and the regression in the calibration result do not depend on units.
+
+### F13. Documents and arguments
+
+- `docs/sample_run_single.py` stops at its last step: `read_rch` returns rows without dates, `evaluate` needs them.
+- The sensitivity methods refuse `((low, high), "r")`, the form that `calibration` takes, with unclear errors.
+- `morris_salib` and `sobol` take no `seed`, so a result cannot be repeated.
+
+### F14. Scenario batches
+
+`txinout_fingerprint` leaves out `output.*` and `watout.dat`. SWAT also rewrites `input.std`, `hyd.out`, `fin.fin` and
+others, so after one run inside `TxtInOut` a stored batch is refused: `scenario 'today' inputs changed`. The files
+that SWAT writes were read from the [source of SWAT 2012](https://github.com/crazyzlj/SWAT), revision 692.
+
+### F15. Monthly models
+
+With monthly print, a period that ends on the last simulated day is refused: `Period 'valid' ends 2012-12-31 after
+the simulation end 2012-12-01` (`evaluate.py:413`). A calibration stops after its first batch. `2012-12-01` works.
+
 ## Already promised for 0.4.0
 
 `ValidationRunner`, `PeriodConfig`, `observed_series`, `reach_id` with `output_variable`, and the result keys
@@ -121,6 +172,8 @@ about 8 minutes in a calibration of 500 runs. `ScenarioBatch` already keeps one 
   so an optimiser cannot see improvements below 0.001 on the first path.
 - `README.md:56` says `pip install spyswat`. Confirm that the package is on PyPI; this was not checked.
 - 77 comment lines in 6 files are still Vietnamese, 60 of them in `sensitivity.py`.
+- `calibration(session="new")` raises `FileNotFoundError`, because `resume=True` is the default.
+- Without `outputs`, reach 1 of `FLOW_OUTcms` is stored even when it is not observed.
 
 ## Not planned
 
@@ -129,8 +182,11 @@ mostly annotations.
 
 ## How this was checked
 
-- Every defect in F1 was reproduced with synthetic files. **No real SWAT project was used and SWAT was not
-  run**, so the plan asks the owner for one local comparison. `watout.dat` could not be verified.
-- The six tasks for 0.3.3 were tried together in a throw-away copy with the refreshed lock and SALib: 763
-  product tests passed (645 of today, 15 formerly skipped, 103 new), none skipped; ruff and the gate reported
-  nothing. The commands of the GitHub Actions workflow were run locally, the workflow itself was not.
+- Every defect in F1 and F11 to F15 was reproduced with synthetic files. **No real SWAT project was used and SWAT was
+  not run**: a small program took its place, with daily and with monthly print. The plan therefore asks the owner for
+  one local comparison. `watout.dat` could not be verified.
+- The eight tasks for 0.3.3 were tried together in a throw-away copy with the refreshed lock and SALib: 780 product
+  tests passed (645 of today, 15 formerly skipped, 120 new), none skipped; ruff and the gate reported nothing. The
+  commands of the GitHub Actions workflow were run locally, the workflow itself was not.
+- The tests did not show F11 to F15; using the API from a new user's side did. The first correction of F11 was wrong for
+  the same reason that hid F14: the program in place of SWAT wrote only `output.rch`.

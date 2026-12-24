@@ -47,3 +47,13 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Not verified: a real SWAT project, the workflow on GitHub.
 - Long-term finding: with `tmp_path`, a `match=` word must not occur in the test's own name; the path in the message satisfies it.
 - Previous commit: e9e7014
+
+## 2026-12-24 17:28 · Claude Opus 5.6 (coordinator, single session) · review round 2, findings F11 to F15
+- Review round 2 at `6e06d21`, same reviewer: PASS, 1 Minor (`.agents/reviews/harn-5-2.md`). It is right: the 12:55 entry left out `.agents/reviews/harn-5-1.md` and `.agents/tasks/harn-5.md`, which that commit also changed.
+- Done: used every step of the documented 0.3.2 API on a synthetic project, with daily and with monthly print. Five new findings, F11 to F15; two give wrong numbers without an error (old inputs in parallel runs, Morris ranking by units). Extended the audit; added tasks 2a and 2b to the plan.
+- Tried in the throw-away clone on top of tasks 1 to 6 (Windows, one process per file, SALib 1.6.0): product tests → 780 passed / 0 skipped / 0 failed; ruff → no finding; `check_guardrails.py` → 0 violations. The same changes placed directly after tasks 1 and 2, the order in the plan: 117 passed in the six test files they touch.
+- Files changed: the audit, the plan, `.agents/reviews/harn-5-2.md`, the report, the task (`files_allowed`), this log.
+- Next: files outside `.agents/` changed, so the reviewer confirms the new SHA (round 3).
+- Not verified: a real SWAT project, the workflow on GitHub, installation from GitHub.
+- Long-term finding: a program that stands in for SWAT must also write `input.std`, `hyd.out` and the other files SWAT rewrites at every run; without them a test about changed inputs proves nothing.
+- Previous commit: 6e06d21
