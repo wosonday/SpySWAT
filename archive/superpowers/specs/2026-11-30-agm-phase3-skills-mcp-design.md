@@ -1,9 +1,7 @@
 # agm Phase 3 — Skills over MCP, role-filtered MCP, TUI workflows, provider hard block — design
 
-Status: ready for implementation (2026-11-30). Target release: **agm 0.7.0**. **Requires Phase 2 (agm 0.6.0)**
-to be merged first (`task_runs`, `workflow::Engine`, the 10-tool MCP list).
-Source: `AGM-UPGRADE-SPEC.md` §3.4 items 2–3, §3.5, roadmap row "Phase 3" of §4.
-Implementation plan: `docs/superpowers/plans/2026-11-30-agm-phase3-skills-mcp-plan.md`.
+Status: shipped in **agm 0.7.0**, built on Phase 2's `task_runs`, `workflow::Engine` and 10-tool MCP list. For usage, see [skills over MCP](../../../docs/AGM-0.4.0-GUIDE.md#105-skills-over-mcp-070).
+Implementation plan in the `agmag` source repository: `docs/superpowers/plans/2026-11-30-agm-phase3-skills-mcp-plan.md`.
 Phase 2 design (conventions reused here): `docs/superpowers/specs/2026-11-30-agm-phase2-workflow-design.md`.
 
 ## Open questions for the user (defaults are already chosen; the plan implements the defaults)
@@ -18,7 +16,7 @@ Phase 2 design (conventions reused here): `docs/superpowers/specs/2026-11-30-agm
 4. **Stale quota and the block.** Default: stale or missing quota data does **not** block (same "stale = no data" rule
    `policy::provider_percent` already applies to every provider budget).
 
-## Deviations from `AGM-UPGRADE-SPEC.md` (the code wins)
+## Changes from the original proposal
 
 | Upgrade spec says | This design | Why |
 |---|---|---|

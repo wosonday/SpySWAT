@@ -7,23 +7,22 @@
 - ...
 
 ## Checks
-- `pytest tests/ -q` → N passed / M skipped / 0 failed
-- Handoff git check: clean / findings
+- `python -m pytest tests/ -q` → N passed / M skipped / 0 failed (Windows)
+- `check_guardrails.py`: no finding | list
+- `git status`: clean
 
 ## Verdicts
-- Auditor: PASS ALL
-- Sparring (`agy` Opus High): none | <notes>
-- Reviewer: PASS (round n, <agy Hydrogen/Neon | OpenCode Pro | Claude Opus escalation>)
-- Docs update (`agy` `gemini-3.8-flash-medium` / `hydrogen-low`): none | <updated docs + commit SHA>
-- Git integration (`copilot-git`): <merged SHA onto main | pending>
-- Shared memory publish & batch `/understand` (CEO): pending | done
-- Architect: READY | not requested
+- Auditor (scripts): PASS | FAIL
+- Reviewer: PASS (round n, <model>, HEAD <sha>)
+- Docs update: none | <updated docs + commit SHA>
+- Merge into `main`: <merged SHA> | pending
+- Shared memory (coordinator): pending | done
 
-## Quota & model usage
-- Sources / allocations / actual token summary: ...
+## Quota and model usage
+- Sources, allocations, actual tokens: ...
 
-## Harness retro (for Gemini Argon)
-- Recurring issues or tier/gate adjustments for the next session: none | ...
+## Retro
+- Repeated blockers or friction to turn into a script or test: none | ...
 
 ## Not verified
 - ...

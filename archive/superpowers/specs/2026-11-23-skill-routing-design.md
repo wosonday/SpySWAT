@@ -1,6 +1,6 @@
 # Phase and Role Skill Routing Design
 
-Approved by the user on 2026-11-23 in the harness audit chat.
+Approved on 2026-11-23. The current [phase matrix and task brief examples](../../../docs/SKILL-ROUTING.md) implement this design.
 
 ## Intent
 

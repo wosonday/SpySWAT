@@ -1,6 +1,6 @@
 # Phase and Role Skill Routing Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Historical implementation plan. The resulting [skill routing guide](../../../docs/SKILL-ROUTING.md) is the entry point for dispatch; the constraints below describe the original rollout.
 
 **Goal:** Restore workflow and domain skill selection without letting Ponytail suppress it.
 

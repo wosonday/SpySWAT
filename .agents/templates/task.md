@@ -1,46 +1,50 @@
----
-id: <ID>                    # lowercase a-z0-9_- (<= 27 chars) when spawning via agm/hc
-branch: feat/<ID>
-owner: worker-mid
-tier: nhanh | vừa | mạnh    # SNC 0-6: nhanh/vừa -> deepseek-v4.1-flash (Go), mạnh -> deepseek-v4-pro / Codex
-phase: implementation       # discovery | design | planning | implementation | review-fix | docs
-work_type: feature          # feature | bugfix | review-fix | mechanical | docs
-ponytail: compact           # lite/off (CEO) | full (Codex/agy impl/review) | compact (workers); never ultra
-skills: <comma-separated; default 1 workflow + 1 domain per docs/SKILL-ROUTING.md>
-skill_refs: <resolved runtime skill IDs, paths, or skill://<name>/SKILL.md URIs>
-skill_reason: <required when adding >2 skills or overriding default>
-docs_impact: yes | no       # yes -> lightweight agy docs (3.8-flash-medium / hydrogen-low) after Reviewer PASS
----
-
 # <ID>: <short title>
 
-## Goal
-One or two sentences.
+<!--
+Copy to .agents/tasks/<ID>.md, fill in, then run:
+  python -B templates/check_brief.py .agents/tasks/<ID>.md
+The gates read one "key: value" per line in the block below. Keep every list on one line, separated by
+commas; never put a comment after a value; write exact file paths (no globs or braces).
+- task id: lowercase a-z0-9_-, at most 27 characters
+- snc: spread/novelty/centrality, each 0-2. Sum 0-1 with centrality 0 is nhanh; centrality 2, a hotspot or a
+  sum of 4 or more is mạnh; anything else is vừa
+- phase: planning | implementation | review-fix | docs | verification
+- work_type: feature | bugfix | review-fix | mechanical | docs (mechanical work has no skills)
+- ponytail: off or lite (coordinator), full (Codex and agy), compact (worker-fast); never ultra
+- skills: names that `agm skills resolve` finds on this machine, normally one workflow and one domain skill
+-->
 
-## Files in scope (`files_allowed`)
-- `spyswat/...`
-- `tests/...`
-- `.agents/log/<ID>.md`
+```text
+task_id: <ID>
+branch: feat/<ID>
+owner: worker-mid
+snc: 1/1/0
+tier: vừa
+phase: implementation
+work_type: feature
+ponytail: full
+skills: tdd
+skill_refs: skill://tdd/SKILL.md
+files_allowed: spyswat/<file>.py, tests/<test file>.py, .agents/log/<ID>.md
+refs: AGENTS.md (key design rules <n>), .agents/memory/published/invariants.md
+goal: <one sentence with a result the reviewer can check>
+out_of_scope: Unrelated refactors.
+verify: python -m pytest tests/<test file>.py -q
+docs_impact: no
+```
 
-Anything else is out of scope: propose it in `.agents/log/<ID>.md` instead.
-
-## Context refs
-- `.ua/` targets / `.agents/memory/published/invariants.md`
+## Context
+What the worker cannot see in the files: decisions, `file:line` of callers, known traps.
 
 ## Constraints
-- Follow the key design rules and minimal `try/except` / naming rules in `AGENTS.md` and `docs/ESLINT-CI-GUARDRAILS.md`.
-- Runtime messages in English.
-- Do not modify `.agents/memory/published/`, `.ua/`, or `BRANCHES.md`.
+- Follow the key design rules and "Code hygiene" in `AGENTS.md`. Runtime messages in English.
+- Do not modify `.agents/memory/published/`, `.ua/`, `BRANCHES.md` or lint/test/CI configuration.
+- Anything outside `files_allowed`: propose it in `.agents/log/<ID>.md` instead.
 
-## Out of scope
-- Unrelated refactors.
-
-## Verify / Acceptance criteria
-- [ ] `pytest tests/ -q`: all pass (record exact counts)
-- [ ] `python -B scripts/lint_harness.py` (when `.md` files changed): 0 errors
+## Acceptance criteria
+- [ ] The commands in `verify:` pass; exact counts recorded in the log
+- [ ] `python -B scripts/check_guardrails.py --base main --head HEAD --files-allowed .agents/tasks/<ID>.md --commit-prefix "<ID>:" --check-test-try --check-try-boundary` prints no finding
+- [ ] `python -B scripts/lint_harness.py`: 0 errors (when `.md` files changed)
 
 ## Previous blockers (only when reworking)
 - none
-
-## Report format
-<= 300 words in `.agents/log/<ID>.md`: changes, files changed, checks run with PASS/FAIL counts, unverified items, `Long-term finding`.

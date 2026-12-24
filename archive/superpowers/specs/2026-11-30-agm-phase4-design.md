@@ -1,11 +1,10 @@
 # agm Phase 4 — deferred workflow, skills/MCP and process-safety items — design
 
-Status: ready for implementation (2026-11-30). Target release: **agm 0.8.0**. Base: `main` at agm 0.7.0 (6753888).
+Status: shipped in **agm 0.8.0**. Design base: `main` at agm 0.7.0 (6753888). See the [0.8.0 operating guide](../../../docs/AGM-0.4.0-GUIDE.md#11-agm-080-phase-4) for the delivered behavior.
 Sources: the "Deferred to Phase 2b" list of `docs/superpowers/specs/2026-11-30-agm-phase2-workflow-design.md`, the
-"Deferred to Phase 3b" list of `docs/superpowers/specs/2026-11-30-agm-phase3-skills-mcp-design.md`, the accepted
-residual risk "pidfd-based termination on Linux" in `docs/reviews/2026-11-30-phase2b-copilot.md` (round 3 triage),
-and `AGM-UPGRADE-SPEC.md` §3.5 (built-in operational skills).
-Implementation plan: `docs/superpowers/plans/2026-11-30-agm-phase4-plan.md`.
+"Deferred to Phase 3b" list of `docs/superpowers/specs/2026-11-30-agm-phase3-skills-mcp-design.md`, and the accepted
+residual risk "pidfd-based termination on Linux" in `docs/reviews/2026-11-30-phase2b-copilot.md` (round 3 triage).
+Implementation plan in the `agmag` source repository: `docs/superpowers/plans/2026-11-30-agm-phase4-plan.md`.
 Conventions (state machine, CAS writes, fakes, line endings) are the ones of the Phase 2 and Phase 3 designs; this
 document only describes what changes.
 
@@ -48,7 +47,7 @@ document only describes what changes.
 | Re-run the gate after the docs stage | **In** (Task 4) | today a docs commit reaches `ready` ungated |
 | FTS5 for `agm log --grep` | **In** (Task 7) | `libsqlite3-sys 0.40.0` (bundled SQLite 3.54.1) is built with `-DSQLITE_ENABLE_FTS5`; trigram tokenizer exists; gains Unicode case folding |
 | Auto-resume of `paused` | **In**, opt-in (Task 6) | cheap; reuses message watermarks |
-| Built-in operational skills | **In** (Task 9) | upgrade spec §3.5; flat URI keeps the `skill://<name>/` grammar |
+| Built-in operational skills | **In** (Task 9) | flat URI keeps the `skill://<name>/` grammar |
 | URI percent-decoding | **In** (Task 8) | clients encode spaces in reference file names |
 | `resources/subscribe`, `listChanged` | **Pruned** | the stdio loop blocks on stdin, so a notification needs a second writer thread sharing stdout or can only piggyback on the next request; the catalog is already re-scanned on every request, so clients that re-list are never stale |
 | MCP prompts | **In** (Task 10) | Claude Code shows MCP prompts as slash commands; read-only, reuses the catalog |
@@ -56,7 +55,7 @@ document only describes what changes.
 | Provider block for managed Claude/Codex successors | **In** (Task 11) | maps `claude-code` → `claude`, `codex` → `codex`; never kills or interrupts |
 | Linux pidfd termination | **In** (Task 12) | closes the accepted PID-reuse window with `libc::syscall` (no new crate) |
 
-## Deviations from `AGM-UPGRADE-SPEC.md` and earlier designs (the code wins)
+## Changes from earlier designs
 
 | Earlier text says | This design | Why |
 |---|---|---|

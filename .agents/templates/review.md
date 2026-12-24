@@ -1,21 +1,32 @@
 # Review <ID> — round <n>
 
-- Đối tượng: HEAD <sha>
-- Reviewer: <agy gemini-4-hydrogen-high (default) | agy gemini-4-neon-high (high-risk/Hydrogen-authored) | OpenCode opencode-go/deepseek-v4-pro (fallback) | Claude Opus High (escalation)>
-- Sparring pre-review: none | <agy Opus High notes>
-- Diff: `git diff main...<branch>` at <short hash>
-- Inputs read: `tasks/<ID>.md`, `log/<ID>.md`, the diff, `.ua/` impact, `.agents/memory/published/` (no worker chat history)
+<!--
+Check with: python -B templates/check_review.py .agents/reviews/<ID>-<n>.md --expected-sha <sha> --require-pass
+Every Blocker needs a class: try-except-scope | try-except-in-tests | silent-catch-or-bare-except |
+dead-code-and-unused | redundant-abstraction | function-naming-intent | function-naming-consistency |
+lint-bypass-directives | spec | security | scope | concurrency | other
+Add "- severity: high" or "- severity: critical" right below the class when it applies.
+Add "- required_skills: <csv>" below the verdict only on FAIL, when the fix needs a skill.
+-->
 
-## Verdict: PASS | FAIL | CONFLICT
+- Đối tượng: HEAD <sha>
+- verdict: <PASS, FAIL or CONFLICT>
+- Reviewer: <model and session; not the family that wrote the code>
+- Inputs read: `tasks/<ID>.md`, `log/<ID>.md`, `git diff main...HEAD`, callers and tests (no worker chat history)
 
 ## Findings
 
-| # | Severity | Location | Problem | Fix |
-|---|---|---|---|---|
-| 1 | Critical / Major / Minor | `file.py:123` | ... | ... |
+### Blocker 1: <title>
+- class: <tag>
+- Location: `file.py:123`
+- Problem: ...
+- Fix: ...
 
-## Code hygiene & scope check
-- Minimal `try/except` (core boundaries only, none in pure logic/tests), no dead/redundant code, English verb-first naming, no `# noqa`/`# type: ignore` bypasses: PASS | FAIL
-- Files changed outside `tasks/<ID>.md` scope or touching `published/`/`.ua/`: none | list
-- Changes not mentioned in the log: none | list
-- Memory conflict / inbox proposal: none | `.agents/memory/inbox/<ID>-<agent>.md`
+### Minor
+- `file.py:45`: ...
+
+## Scope and hygiene
+- Files outside `files_allowed`, `published/` or `.ua/` touched: none | list
+- Changes missing from the log: none | list
+- What this review did not cover: ...
+- Memory proposal: none | `.agents/memory/inbox/<ID>-<agent>.md`
