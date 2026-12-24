@@ -1,0 +1,343 @@
+# Source Cleanup Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Make the output readers trustworthy, the package legally and technically clean, and every change
+checked automatically, without removing a documented name before 0.4.0.
+
+**Architecture:** Six small branches for 0.3.3, merged in this order, then one for 0.4.0. Each starts with a
+test that fails today. Task 2 marks every error boundary, which opens the gate for the later tasks.
+
+**Tech Stack:** Python 3.12, numpy, pandas 3, pytest, uv, ruff 0.17.8, GitHub Actions on Windows.
+
+**Spec:** [`docs/superpowers/specs/2026-12-24-source-audit.md`](../specs/2026-12-24-source-audit.md)
+
+## Global Constraints
+
+- The owner's answers come first: Q4 before step 6 of task 1; Q1 to Q7 before the tasks that name them.
+- The coordinator writes one brief per task (`.agents/tasks/<id>.md`, `skills: tdd`). Branch `fix/<id>` or
+  `feat/<id>`, commits `<id>: ...`, `CHANGELOG.md` updated on the same branch.
+- Every test runs on Windows. Fixtures are synthetic: no watershed data, no personal paths.
+- No new `# noqa` or `# type: ignore`. Every `try` with handlers in a touched file carries `# boundary: ...`.
+- Runtime messages are in English. TxtInOut files are read and written as latin-1.
+- Gate per branch: all product tests, `lint_harness.py`, and `check_guardrails.py` as in `AGENTS.md`.
+- Run test files in separate processes. `test_scenarios.py` alone takes about 5 minutes.
+- Paths without a folder in this plan are under `spyswat/swat_calib/`.
+
+## Review Focus
+
+1. HRU numbers with five digits are read correctly (task 1, `test_hru_number_with_five_digits`).
+2. A `file.cio` that ends before line 65, or has text after the numbers there, means "all variables"
+   (task 1, `test_all_variables_printed`).
+3. A constant or one-value series gives a number or NaN, not an exception (task 2, `test_degenerate_series`).
+4. Every import line in the READMEs and samples keeps working (task 5, `test_documented_imports`).
+5. Sobol or Morris without SALib: the message names the extra (task 6, `test_missing_salib_names_the_extra`).
+
+---
+
+### Task 1: `clean-1-readers` (F1)
+
+**Files:**
+- Modify: `utils/output_mapping_info.py`, `io/mapping_output.py`, `io/file_cio.py`, `core/output_manager.py`
+- Modify: `README.md:848`, `README_VI.md:820`
+- Test: create `tests/test_output_layouts.py`; modify `tests/test_outputs.py`, `tests/test_scenarios.py`
+
+**Interfaces:**
+- Produces, in `io/mapping_output.py`: `_id_shift(path: Path, line: str, line_no: int) -> int` and a new last
+  parameter `text: frozenset = frozenset()` of `_parse_fixed_width`.
+- Produces: `FileCIO.get_printed_variables(file_type: str) -> list[int]`; `[]` means every variable.
+- Produces: `OutputFileManager._split_monthly(df, unit: str, file: str) -> DataFrame`, which replaces
+  `_split_monthly_rch(df)`.
+
+- [ ] **Step 1: Mark existing blocks, in a commit of its own.** `io/mapping_output.py` lines 123 and 128:
+  `# boundary: parse`. The two `try` blocks of `tests/test_scenarios.py`: `# allow-test-try: <reason>`.
+- [ ] **Step 2: Write `tests/test_output_layouts.py`.** The lines follow the formats of SWAT itself:
+
+```python
+F18 = "".join(f"{j + 0.5:10.3f}" for j in range(18))
+F66 = "".join(f"{j + 0.5:10.3f}" for j in range(66))
+E12 = "  0.1000E+01"
+# ('BIGSUB',i5,1x,i8,1x,i4,e10.5,18f10.3,1x,e10.5,5e10.3)
+SUB = "BIGSUB" + "    7" + "        0 " + "   3" + ".12345E+02" + F18 + " .00000E+00" + " 0.000E+00" * 5
+# (a4,i5,1x,a5,a4,i5,1x,i4,1x,i4,e10.5,66f10.3,1x,e10.5,1x,e10.5,8e10.3,3f10.3)
+HRU = ("AGRR" + "    9" + " 000070002" + "    7" + "    0 " + "   3" + ".15968E+01" + F66
+       + " .00000E+00" * 2 + " 0.000E+00" * 8 + "     0.000" * 3)
+
+def reach(width: int, values: list[str]) -> str:      # ('REACH ',i<width>,1x,i8,1x,i5,<n>e12.4)
+    return f"REACH {12:{width}d}" + "        0 " + "    3" + "".join(values)
+
+def read(tmp_path, name: str, line: str, header: int, columns):
+    path = tmp_path / name
+    path.write_text("\n" * header + line + "\n")
+    return OutputFileReader(path).read(columns).iloc[0]
+```
+
+| Test | Line and header lines | Columns → expected |
+|---|---|---|
+| `test_sub_area_keeps_its_decimal_point` | `SUB`, 9 | `SUB, MON, AREAkm2, PRECIP, GWNO3` → 7, 3, 12.345, 0.5, 16.5 |
+| `test_hru_land_use_is_text` | `HRU`, 9 | `LULC, HRU, MON, AREAkm2, ET` → `"AGRR"`, 9, 3, 1.5968, 5.5 |
+| `test_hru_all_columns` | `HRU`, 9 | `None` → `LULC == "AGRR"` |
+| `test_hru_number_with_five_digits` | `HRU` with number `12345`, 9 | `HRU, MON, AREAkm2` → 12345, 3, 1.5968 |
+| `test_sed_reach_number_width[4, 6]` | `reach(width, [E12, "  0.2000E+01", "  0.3000E+01"] + [E12] * 17)`, 1 | `RCH, MON, AREAkm2, SED_INtons, SED_OUTtons` → 12, 3, 1, 2, 3 |
+| `test_rch_keeps_the_minus_sign[4, 5, 6]` | `reach(width, [E12, " -0.2000E+01", " -0.3000E+01"] + [E12] * 56)`, 9 | `RCH, MON, AREAkm2, FLOW_INcms, FLOW_OUTcms` → 12, 3, 1, -2, -3 |
+| `test_unknown_layout_is_refused` | `"REACH   12        0  3 15 2000 " + E12 * 59`, 9 | `ValueError`, match `layout` |
+
+- [ ] **Step 3: Extend `tests/test_outputs.py`.** `FakeTxInOut.get_output_file` returns
+  `self.directory / f"output{ext}"`. Then add:
+  - `test_monthly_sub_and_hru_return_only_months[sub, hru]`: monthly print, two years, three units, `PRECIP` 100
+    each month, a yearly row (`MON` = year, 1200) and one last row per unit with `MON` `2.0`. For unit 2, `MON`
+    is 1 to 12 twice and `PRECIP` sums to 2400.
+  - `test_selected_output_variables_are_refused[rch-65, sub-67, hru-69]`: that line holds `   2   6  13` and
+    twelve zeros. `ValueError` matches `line <n> of file.cio.*\[2, 6, 13\]`.
+  - `test_all_variables_printed`: line 65 is missing, empty, twenty zeros, or twenty zeros and then
+    `    | IPDVAR 2 6`. `read_rch("FLOW_OUTcms", 2)` returns every day.
+- [ ] **Step 4: Run both files.** `python -m pytest tests/test_output_layouts.py tests/test_outputs.py -q`.
+  Expected: 11 failures: sub area, both HRU land-use tests, `sed[6]`, `rch[4]`, `rch[6]`, monthly (2), selected (3).
+- [ ] **Step 5: Correct the readers.**
+  - `ReachMapping`: `RCH` (6, 10), `GIS` (11, 19), `MON` (20, 25), every other column from (a, b) to
+    (a − 2, b − 1). `SubbasinMapping`: `AREAkm2` (25, 35), `PRECIP` (35, 45), `MON` unchanged, every other
+    column from (a, b) to (a − 1, b). `HRUMapping` is correct.
+  - `_id_shift`: the first decimal point of a data line belongs to the area. Without the object number, 24
+    characters come before it in `.rch` and `.sed`, 20 in `.sub`, 29 in `.hru`. The rest is the width of the
+    number (mapping: 4, 4, 5, 5). Refuse a width outside 4 to 7. Take it from the first data line and shift the
+    end of the number column and every later column.
+  - Columns with `dtype` `'str'` in the mapping stay text.
+- [ ] **Step 6: Give `read_sub` and `read_hru` the rules of `read_rch`.** All three refuse selected variables:
+  `file.cio` line 65 for `.rch`, 67 for `.sub`, 69 for `.hru`; take the numbers at the start of the line and
+  ignore text after them. For monthly print, both call `_split_monthly` (Q4). `read_sed` already refuses
+  monthly files.
+- [ ] **Step 7: Correct two fixtures that SWAT would never write.** `test_read_sed_daily`: the GIS field is an
+  integer, `buf[10:19] = b'0'.rjust(9)`. `test_scenarios.py`: `RCH_COLS = {"RCH": (6, 10), "MON": (20, 25),
+  "FLOW_OUTcms": (49, 61), "SED_OUTtons": (97, 109)}`, and `_rch_line` sets `buf[25:37] = "  0.1000E+01"`.
+- [ ] **Step 8: Run all product tests.** Expected: 0 failed. Say in both READMEs that the monthly rule and the
+  refusal now hold for `read_sub` and `read_hru`. Commit.
+- [ ] **Step 9 (owner, on a real project that prints all variables; the files stay local).** Run this with 0.3.2
+  and with the branch; `pandas.testing.assert_frame_equal` on the two files must pass. On the branch, also check
+  that `read_sub(columns="AREAkm2")` adds up to the watershed area for one day or month.
+
+```python
+import sys
+from spyswat.swat_calib.core import OutputFileManager, TxInOut
+out = OutputFileManager(TxInOut("D:/SWAT/TxtInOut"))
+out.read_rch(columns=["FLOW_OUTcms", "SED_OUTtons", "NO3_OUTkg"]).to_pickle(sys.argv[1])
+```
+
+### Task 2: `clean-2-errors` (F7)
+
+**Files:**
+- Modify: 26 package files, `tests/test_calib_manager.py`, `test_calib_multisite.py`, `test_inputs.py`,
+  `test_project_facade.py`, `test_resume_replay.py`
+- Test: create `tests/test_error_policy.py`
+
+- [ ] **Step 1: Write the failing tests.**
+
+```python
+def test_scoring_prints_nothing(capsys):
+    SWATAnalysis(None).calculate_statistics([1.0, 2.0, 3.0], [1.1, 1.9, 3.2])
+    assert capsys.readouterr().out == ""
+
+def test_a_bug_in_a_metric_is_raised(monkeypatch):
+    analysis = SWATAnalysis(None)
+    monkeypatch.setattr(analysis, "_nse", lambda obs, sim: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        analysis.calculate_statistics([1.0, 2.0], [1.0, 2.0], metrics=["nse"])
+```
+
+  Add `test_degenerate_series` for `([1.0], [2.0])`, `([2.0] * 5, [1, 2, 3, 4, 5])` and
+  `([0.0] * 4, [1, 2, 3, 4])`: each of the eight metrics returns a `float`. Add `test_unknown_metric` for
+  `"nope"`, `None` and `["nse"]`: `is_maximize` raises `ValueError` matching `Unknown metric`. The last two pass
+  today and must keep passing.
+- [ ] **Step 2: Remove 13 blocks (commit 1).**
+  - Six `tqdm` fallbacks: `dds.py:234`, `parallel_de.py:221`, `pso.py:160` and `476`, `calib_manager.py:678` and
+    `831`. `tqdm` is a dependency: import it at the top and drop every `if pbar is not None`.
+  - `statistics.py:34` and `158`, with the table printed at 169; `evaluate.py:289` and `431`;
+    `sensitivity.py:693`; `session_store.py:88`.
+  - `calib_manager.py:534`: return `None` when `directory` is `None`, otherwise `Path(directory)`.
+  - The bare `except` at `observed_data.py:50` becomes `except ValueError`.
+- [ ] **Step 3: Mark every other block (commit 2, comments only).** 98 blocks, two of them already marked in
+  task 1. Kinds are per function; `#n` is the n-th block in it. Then check that `ast.dump` of each file is the
+  same before and after the commit.
+
+| File | `parse` | `io` | `process` | `orchestration` |
+|---|---|---|---|---|
+| `spyswat/__init__.py` | | | module level | |
+| `spyswat/swat_project.py` | `_validate_n_parallel` | `_cio_stamp` | | `_regression_sensitivity` |
+| `analysis/algorithms/dds.py`, `analysis/calibration.py` | | | | `objective` |
+| `analysis/algorithms/glue.py` | | | | `uncertainty_band` |
+| `analysis/evaluate.py` | `_prepare_observations`, `_period_bounds` | | | |
+| `analysis/sensitivity.py` | | | `morris_salib`, `sobol_method` | `_sequential_mean`, `one_at_a_time`, `morris_method` |
+| `calibration/calib_manager.py` | | | `run_iteration` #2 #3, `_run_iteration_multi` #2 #3, `_backup_state`, `_restore_state` | `run_iteration` #1, `_run_iteration_multi` #1, `_add_run_to_store`, `run_batch`, `_run_batch_multi` |
+| `calibration/result.py` | | `load` | | `constant_parameters` |
+| `calibration/run_log.py` | `_fmt`, `_g` | `_claim_session`, `_append_csv` #2 | | `_append_csv` #1, `_record_run` |
+| `calibration/scoring.py` | `_normalise_outputs`, `_period_bounds` | | | |
+| `calibration/session_store.py` | `_fmt_float`, `_run_id_from_col`, `_canon` | `_commit_file` #1 | `_commit_file` #2, `_remove_stale_parts` | |
+| `calibration/validation_runner.py` | | | | `run` |
+| `core/hru_manager.py` | `_safe_float`, `_collect_file_updates` | `validate_inputs` | `_apply_updates` | |
+| `core/run_state.py` | | `rch_signature` | `copy_over`, `stamp_output_rch` | |
+| `core/workingFolder_manager.py` | `_validate_param_sets` | `_read_manifest`, `_worker_job` #2 | `_force_remove`, `_restore_worker_dir` | `_worker_job` #1, `run_parallel` |
+| `io/observed_data.py` | `__read_file` #2 | `__read_file` #1 | | |
+| `io/writers.py` | `_sol_fields`, `__update_hru`, `inspect_param` | `atomic_write_lines` #1 #3 | `atomic_write_lines` #2 #4 #5 #6 | |
+| `run/run.py` | | | `run`, `_kill` | |
+| `scenarios/batch.py` | | `_read_csv_or_empty`, `run` #1, `save`, `_dispatch` | `_replace_retry`, `_extract_dispatch`, `_record_failure` | `_seed_and_run`, `_check_observation_steps`, `run` #2 to #5 |
+| `scenarios/signature.py` | | `txinout_fingerprint` | | |
+| `visualization/_build_fig_viewer.py` | `parse_int`, `parse_float`, `parse_fig` | | | |
+
+- [ ] **Step 4: Run all product tests and the gate for the whole branch.** Expected: 0 failed, 0 violations.
+
+### Task 3: `clean-3-licence` (F2, F4; needs Q1 and Q7)
+
+**Files:**
+- Delete: `spyswat/swat_base/DBUtils.py`, `spyswat/swat_base/parameters.py`
+- Create: `LICENSE`, `tests/test_package.py`
+- Modify: `pyproject.toml`, `uv.lock`, `README.md:8`, `README_VI.md`, `Dockerfile`
+
+- [ ] **Step 1: Write the failing test** `tests/test_package.py`: every module under `spyswat/` except `__main__`
+  can be imported; no file contains `GNU General Public License`; `project["license"] == "MIT"`; `LICENSE`
+  starts with `MIT License`; no dependency starts with `pyodbc`; the extra `sensitivity` equals
+  `["SALib>=1.6"]`. Expected today: 4 failures.
+- [ ] **Step 2: Delete the two files, add `LICENSE`,** and set in `pyproject.toml`: `license = "MIT"`,
+  `license-files = ["LICENSE"]`, no `pyodbc`, `[project.optional-dependencies] sensitivity = ["SALib>=1.6"]`.
+  Link the README badge to `LICENSE` and add `pip install -e ".[sensitivity]"` to the installation section.
+- [ ] **Step 3: Refresh the lock.** `uv lock --upgrade-package pillow`, then `uv lock --check` exits with 0.
+- [ ] **Step 4: Build the wheel** (`uv build --wheel`). `swat_base/` in it holds only `Weather.py`, and its
+  metadata says `License-Expression: MIT`. Handle the `Dockerfile` as decided in Q7.
+
+### Task 4: `clean-4-repo` (F6; needs Q2 and Q3)
+
+**Files:**
+- Remove from git: `main.py`, `main_test.py`, `package-lock.json`, `.idea/`, `pytest-cache-files-tqztfkmp/`, `src/`
+- Modify: `.gitignore`, `utils/param_loader.py:16`
+
+- [ ] **Step 1 (owner): Back up `src/`, `.idea/`, `main.py` and `main_test.py` outside the repository.** The merge
+  deletes tracked files from the main working folder. Copy them back after it.
+- [ ] **Step 2:** `git rm -r` the listed files; add `.idea/` and `/src/` to `.gitignore`.
+- [ ] **Step 3:** In the docstring of `param_loader.py`, load `"params.csv"`.
+- [ ] **Step 4:** `git ls-files` lists none of the files, and all product tests pass.
+
+### Task 5: `clean-5-import` (F3)
+
+**Files:**
+- Modify: `__init__.py`, `visualization/__init__.py`
+- Test: create `tests/test_import.py`
+
+- [ ] **Step 1: Write the tests.** Each of the first three runs `python -c` in a subprocess.
+  - `test_matplotlib_settings_are_untouched`: the list of `rcParams` changed by `import spyswat` is `[]`.
+  - `test_plotting_libraries_are_not_loaded`: neither `matplotlib` nor `seaborn` is in `sys.modules`.
+  - `test_module_can_be_imported_first` for `core.workingFolder_manager`, `io.mapping_output`, `scenarios.batch`.
+  - `test_documented_imports`: every `from spyswat... import ...` in both READMEs and `docs/sample_*.py` runs.
+- [ ] **Step 2: Run them.** Expected: the first two fail, the others pass.
+- [ ] **Step 3: Replace the five star imports** in `swat_calib/__init__.py` with a docstring, and export only
+  `FigViewer` from `visualization/__init__.py`. `SWATVisualization` stays importable from
+  `spyswat.swat_calib.visualization.visualization` until 0.4.0.
+- [ ] **Step 4: All product tests pass.** The CHANGELOG says that names are no longer available directly from
+  `spyswat.swat_calib`, and where to import them from.
+
+### Task 6: `clean-6-ci` (F5; needs Q5, gate with `--allow-config-change`)
+
+**Files:**
+- Create: `.github/workflows/tests.yml`
+- Modify: `pyproject.toml`, `tests/test_run.py`, `tests/test_working_folder.py`, `tests/test_scenarios.py`,
+  `tests/test_sensitivity.py`, and the files that ruff names
+
+- [ ] **Step 1: Run the five POSIX-only tests on Windows.** On `win32`, `make_exe(path, body)` in
+  `tests/test_run.py` writes `<name>.py` and returns `<name>.bat` with the lines `@"<python>" "<script>"` and
+  `@exit /b %ERRORLEVEL%`. Remove the skip marks. `test_timeout_kills_child` checks with
+  `tasklist /FI "PID eq <pid>" /NH` that the child is gone. `tests/test_working_folder.py` imports `make_exe`.
+- [ ] **Step 2: Make the saving test independent of speed.** In
+  `test_exception_mid_batch_saves_finished_rows_and_resume_skips`, set `bmod._SAVE_INTERVAL_S` to 3600 with
+  `monkeypatch`.
+- [ ] **Step 3: Name the extra.** Add `test_missing_salib_names_the_extra[morris_salib, sobol_method]`: with
+  `SALib`, `SALib.sample` and `SALib.analyze` set to `None` in `sys.modules`, an `ImportError` matches
+  `SpySWAT\[sensitivity\]`. Both methods then raise
+  `ImportError('SALib is not installed. Run: pip install "SpySWAT[sensitivity]"') from None`.
+- [ ] **Step 4: Add the lint configuration** to `pyproject.toml`:
+
+```toml
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["archive", "scripts", "templates", "tests/test_codex_profiles.py", "tests/test_guardrail_examples.py",
+  "tests/test_harness_markdown.py", "tests/test_harness_routing.py", "tests/test_skill_routing.py", "tests/test_snc.py",
+  "tests/test_templates.py", "tests/test_verification_layers.py", "tests/test_wsl_agent_impl.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "RUF100"]
+ignore = ["B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B", "E731", "E741", "F811"]
+"tests/test_scenario_signature.py" = ["F401"]
+"spyswat/swat_calib/visualization/_build_fig_viewer.py" = ["E501"]
+```
+
+- [ ] **Step 5: Fix what `uvx ruff@0.17.8 check .` reports.** Three findings need more than the automatic fix:
+  - The 13 comments `# noqa: BLE001 - <reason>` become `# <reason>`. Do not select `BLE001`: it would need new
+    suppressions, which the gate forbids. The `# boundary:` markers do that job.
+  - `StaleOutputError` in `core/workingFolder_manager.py` is re-exported for `tests/test_run_once.py`: import it
+    `as StaleOutputError`.
+  - `CalibrationResult` in `docs/sample_run_scenarios.py` is used by the commented example at line 59: move the
+    import into that comment.
+- [ ] **Step 6: Add the workflow.** Check that both pinned commits are still current releases.
+
+```yaml
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uvx ruff@0.17.8 check .
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: scenarios
+            args: tests/test_scenarios.py
+          - name: workers
+            args: tests/test_calib_manager.py tests/test_working_folder.py tests/test_scenario_signature.py
+          - name: rest
+            args: >-
+              tests --ignore=tests/test_scenarios.py --ignore=tests/test_calib_manager.py
+              --ignore=tests/test_working_folder.py --ignore=tests/test_scenario_signature.py
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --extra sensitivity
+      - run: uv run --frozen --with pytest python -m pytest ${{ matrix.args }} -q
+```
+
+- [ ] **Step 7: Check.** Ruff reports nothing, no product test is skipped on Windows with SALib installed, and
+  after the owner approves the push the first run on GitHub is green. Update the test counts in both READMEs and
+  in `AGENTS.md`.
+
+### Task 7: `clean-7-unused` (F9, for 0.4.0; needs Q6)
+
+**Files:**
+- Delete: `visualization/visualization.py`, `io/observed_data.py`
+- Modify: `io/__init__.py`, `io/readers.py`, `io/parameters.py`, `io/mapping_file.py`, `core/txinout.py`,
+  `utils/output_mapping_info.py`, `spyswat/__main__.py`, `pyproject.toml`, `uv.lock`
+
+- [ ] **Step 1:** Remove every name listed under F9, the options `--observed` and `--reach`, and the `seaborn`
+  dependency. `git grep` finds none of the names outside `CHANGELOG.md`, `archive/` and `.agents/`.
+- [ ] **Step 2:** All product tests and ruff pass. The CHANGELOG lists each public name with its replacement:
+  `pandas.read_csv` for `ObservedData`, none for the others.
+
+## Later, each with its own plan
+
+1. Removal of the names already deprecated for 0.4.0.
+2. One process pool for `run_batch` (F8): decide how a timeout or a crashed worker renews the pool.
+3. Splitting `ScenarioBatch.run` (406 lines) and the other long functions (F10).
+4. Reading files with selected variables instead of refusing them, which would make large projects faster.

@@ -1,0 +1,33 @@
+# Log harn-5
+
+Append-only. Correct a mistake by adding a new entry below it.
+
+## 2026-12-24 09:00 · Claude Opus 5.6 (coordinator, single session) · step 1/1
+- Done: synced the shared harness (`main` at `ef1f60c`, tutorial v4.2) and wrote the source audit and the cleanup plan. No file under `spyswat/` changed. Nothing is committed.
+- Checks (Windows, in a copy of the working tree):
+  - `python -m pytest tests/`, one process per file → 833 passed / 15 skipped / 0 failed
+  - mirrored files equal the source; only `scripts/agm_run.sh` differs, on purpose (no personal path)
+  - `check_guardrails.py --allow-config-change` in a scratch clone → exit 1, 30 findings: GUARD001 ×15, GUARD006 ×1, GUARD007 ×14, all in files mirrored unchanged from the harness; none in project files, scope or commit prefix
+- skills_applied: writing-plans, tech-debt
+- friction: gate-false-positive (the mirrored harness scripts do not pass their own gate)
+- Decision: the acceptance criterion on the gate now excludes mirrored files; editing them here would break the mirror.
+- Not verified: independent review (none ran), a run on a real SWAT project, the workflow on GitHub.
+- Long-term finding: output files are laid out by `file.cio` lines 65, 67 and 69; readers must check them.
+- Previous commit: e7db67d
+
+## 2026-12-24 12:30 · Claude Opus 5.6 (coordinator, single session) · correction to step 1/1
+- Done: reviewed the plan against the code and tried all six tasks for 0.3.3 together in a throw-away clone. Rewrote the plan and corrected the audit.
+- Corrected in the plan: the table of boundary kinds was missing; `swat_base/` in the wheel holds only `Weather.py`; untracked files must be backed up before the merge; lint and workflow settings are now given in full, with pinned actions.
+- Found by the trial: a first version of the check on `file.cio` line 65 failed on text after or instead of numbers (24 scenario tests). It now takes only the numbers at the start of the line.
+- Checks in the clone (Windows, one process per file, SALib 1.6.0): product tests → 763 passed / 0 skipped / 0 failed; ruff → no finding; `check_guardrails.py --allow-config-change` → 0 violations.
+- Checks here: `python -B scripts/lint_harness.py` → 44 documents, 0 errors; `git diff HEAD -- spyswat` → empty.
+- Not verified: a real SWAT project, the workflow on GitHub, independent review.
+- Long-term finding: none
+- Previous commit: e7db67d
+
+## 2026-12-24 12:45 · Claude Opus 5.6 (coordinator, single session) · commit and review
+- Done: the user approved the commit and the `agy` review. Created `feat/harn-5` and committed in three parts: mirrored harness, project files, audit and plan.
+- Files changed: `.gitignore` also ignores `/reports/`, where the local HTML report of this batch goes.
+- Checks: secret and personal-data scan of the staged changes → clean. The tests run again on the committed tree while the review runs; the result follows in the next entry.
+- Not verified: independent review (next step).
+- Previous commit: e7db67d
