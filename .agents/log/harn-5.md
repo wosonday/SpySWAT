@@ -71,3 +71,13 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Not verified: a real SWAT project, the workflow on GitHub, installation from GitHub.
 - Long-term finding: run example scripts in an empty folder and from another current folder; leftovers of earlier runs hide a missing folder.
 - Previous commit: f5199c0
+
+## 2026-12-24 18:09 · Claude Opus 5.6 (coordinator, single session) · review round 4
+- Review round 4 at `42fe0cf`, same reviewer: PASS, no Blocker (`.agents/reviews/harn-5-4.md`). It confirms that a job never runs with an old parameter file when `setup()` leaves these files to the next job.
+- Minor, both without a change:
+  1. Task 2b does not name `_X_to_param_sets`. The implementer meets it where the samples become parameter sets, and the tests for `morris_salib` and `sobol_method` check the result.
+  2. A locked file in a worker folder gives a plain `PermissionError`. It names the file and stops the call before any run, and `_copy_over` already tries four times.
+- Files changed: `.agents/reviews/harn-5-4.md`, the report, this log.
+- Not verified: a real SWAT project, the workflow on GitHub, installation from GitHub.
+- Next: the owner decides on the merge, on Q1 to Q7 and on who carries out the plan.
+- Previous commit: 42fe0cf

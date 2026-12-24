@@ -13,8 +13,8 @@
 
 ## Verdicts
 - Auditor (scripts): 30 findings, all in mirrored files
-- Reviewer, `agy` `gemini-4-hydrogen-high` (the change was written by Claude): rounds 1 to 3 PASS without a Blocker,
-  round 4 on the corrections pending; `.agents/reviews/harn-5-<n>.md`
+- Reviewer, `agy` `gemini-4-hydrogen-high` (the change was written by Claude): rounds 1 to 4 PASS without a Blocker,
+  the last one at `42fe0cf`; later commits change only `.agents/`; `.agents/reviews/harn-5-<n>.md`
 - Merge into `main`: pending
 
 ## Remaining work
