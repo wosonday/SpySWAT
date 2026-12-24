@@ -845,7 +845,7 @@ Common `output.rch` variables:
 | `NO3_OUTkg` | kg | Nitrate |
 | `ORG_N_kg` | kg | Organic nitrogen |
 
-`read_rch` reads the print frequency from `file.cio` and splits monthly files into their monthly blocks (annual and average-annual rows are dropped). Results are cached per file stamp (modification time and size), so a new SWAT run is always picked up; `project.run()` also clears the cache. Parse errors name the file, line and column.
+`read_rch`, `read_sub` and `read_hru` read the print frequency from `file.cio` and split monthly files into their monthly blocks (annual and average-annual rows are dropped). They refuse a file that holds only the variables selected on line 65, 67 or 69 of `file.cio`: set the codes there to 0 and run SWAT again. Results are cached per file stamp (modification time and size), so a new SWAT run is always picked up; `project.run()` also clears the cache. Parse errors name the file, line and column.
 
 ```python
 project.Output.check_complete(".rch")   # raises RuntimeError with the reason if output.rch is unusable

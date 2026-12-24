@@ -33,7 +33,7 @@ HRU_FR.hru        2   1   16   7    0.0     1.0
 CN2.mgt          11   1   16   2   35.0    98.0
 ALPHA_BF.gw       5   1   16   4    0.0     1.0
 """
-RCH_COLS = {"RCH": (6, 11), "MON": (21, 26), "FLOW_OUTcms": (51, 62), "SED_OUTtons": (99, 110)}
+RCH_COLS = {"RCH": (6, 10), "MON": (20, 25), "FLOW_OUTcms": (49, 61), "SED_OUTtons": (97, 109)}
 REACHES = [1, 2, 3]
 
 
@@ -78,6 +78,7 @@ def make_weather(root: Path, name: str, pcp: str, extra=False) -> Path:
 def _rch_line(width=200, **vals) -> str:
     buf = [" "] * width
     buf[0:5] = "REACH"
+    buf[25:37] = "  0.1000E+01"          # AREAkm2 is never blank in a real file
     for key, v in vals.items():
         a, b = RCH_COLS[key]
         txt = f"{v:{b - a}.3f}" if isinstance(v, float) else f"{v:{b - a}d}"
@@ -833,7 +834,7 @@ def test_broken_pool_drain_keeps_finished_sibling_job(env, tmp_path, monkeypatch
         real_wait(fs, return_when=bmod.concurrent.futures.ALL_COMPLETED)
         done, not_done = set(), set()
         for fut in fs:
-            try:
+            try:  # allow-test-try: the crashed worker raises BrokenProcessPool here
                 fut.result()
             except Exception:  # noqa: BLE001 - BrokenProcessPool for the crashed worker
                 done.add(fut)
@@ -865,7 +866,7 @@ def queued_messages(q) -> list:
     """Every record currently in a (listener-less) queue, as rendered messages."""
     out = []
     while True:
-        try:
+        try:  # allow-test-try: queue.Empty is the only way to see that a queue is drained
             out.append(q.get(timeout=1.0).getMessage())
         except queue.Empty:
             return out

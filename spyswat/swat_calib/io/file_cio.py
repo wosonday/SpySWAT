@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 import numbers
+from itertools import takewhile
 
 from spyswat.swat_calib.io.readers import ReadFileLine
 from spyswat.swat_calib.io.writers import atomic_write_lines, split_terminator
@@ -44,6 +45,19 @@ class FileCIO(ReadFileLine):
 
     # name -> 0-based line index in file.cio (value in columns 12:16, label after '|')
     _CIO_LINES = {'NBYR': 7, 'IYR': 8, 'IDAF': 9, 'IDAL': 10, 'IPRINT': 58, 'NYSKIP': 59}
+
+    # output file type -> 0-based line of file.cio with the codes of the printed variables
+    _PRINTED_LINES = {'.rch': 64, '.sub': 66, '.hru': 68}     # IPDVAR, IPDVAB, IPDVAS
+
+    def get_printed_variables(self, file_type: str) -> list[int]:
+        """Codes of the variables SWAT prints to this output file; an empty list means all.
+
+        Like SWAT, take the numbers at the start of the line and ignore any text after them.
+        """
+        idx = self._PRINTED_LINES[file_type]
+        tokens = self.lines[idx].split() if idx < len(self.lines) else []
+        codes = [int(token) for token in takewhile(str.isdigit, tokens)]
+        return [code for code in codes if code != 0]
 
     def set(self, **values) -> None:
         """
