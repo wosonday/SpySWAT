@@ -200,16 +200,18 @@ def test_a_bug_in_a_metric_is_raised(monkeypatch):
 
 **Interfaces:**
 - Produces, in `core/workingFolder_manager.py`: `_SWAT_WRITTEN`, a `shutil.ignore_patterns` of every file SWAT writes;
-  `input_stats(directory, ignore=_SWAT_WRITTEN) -> dict[str, tuple[int, int]]`, size and `st_mtime_ns` by name;
-  `_sync_inputs(baseline_dir: Path, worker_dir: Path) -> int`, the number of files it changed.
+  `input_stats(directory, ignore=_SWAT_WRITTEN) -> dict[str, tuple[int, int]]`, size and `st_mtime_ns` of the files
+  directly in the folder, sorted by name; `_sync_inputs(baseline: TxInOut, worker_dir: Path) -> int`, the number of
+  files it copied or removed.
 - Produces: `txinout_fingerprint(directory, ignore=_SWAT_WRITTEN) -> str`; the session signature gets the key
   `txinout_inputs` with this fingerprint of the base `TxtInOut`.
 
-- [ ] **Step 1: Write six failing tests.**
+- [ ] **Step 1: Write the tests.** Six fail today; the second one passes and guards step 3.
 
 | Test | Situation → expected |
 |---|---|
-| `test_setup_updates_a_reused_worker_folder` | after a first `setup()` the base gets a new `pcp1.pcp`, an extra `tmp1.tmp` and loses `old.wgn`; a second project calls `setup()` → every worker folder holds exactly the input files of the base |
+| `test_setup_updates_a_reused_worker_folder` | after a first `setup()` the base gets a new `pcp1.pcp`, an extra `tmp1.tmp` and loses the read-only `old.wgn`; a second project calls `setup()` → every worker folder holds exactly the input files of the base |
+| `test_setup_leaves_parameter_files_to_the_next_job` | `setup()` after a batch that changed `CN2.mgt`, inputs unchanged → `_copy_over` is not called |
 | `test_fingerprint_ignores_every_file_that_swat_writes` | each file of step 2 is written in turn → same fingerprint |
 | `test_batch_of_0_3_2_resumes_beside_files_that_swat_writes` | the stored signature still counts `input.std`, as 0.3.2 did → `skipped`, also after `input.std` changes; after `pcp1.pcp` changes → `ValueError`, match `scenario 'base' inputs changed` |
 | `test_resume_refuses_changed_inputs` | resume after `input.std` appears → works; after `pcp1.pcp` changes → `ValueError`, match `TxtInOut changed since session s was written` |
@@ -219,25 +221,34 @@ def test_a_bug_in_a_metric_is_raised(monkeypatch):
 - [ ] **Step 2: Tell inputs from files that SWAT writes.** `_SWAT_WRITTEN` holds `output*.*`, `watout.dat`, `input.std`,
   `fin.fin`, `chan.deg`, `swat.qst`, `hyd.out`, `hourq.out`, `septic.out`, `bmp-ri.out`, `bmp-sedfil.out`,
   `ebandtemp.out`, `monsoon_plt.out`, `weather_day.out`, `cswat_daily.txt`, `cswat_profile.txt`, `rch.dat`, `hru.dat`,
-  `sub.dat`, `rsv.dat` and the manifest. Copying a whole folder keeps using `_OUTPUT_IGNORE`.
-- [ ] **Step 3: Refresh reused worker folders.** `setup(overwrite=False)` calls `_sync_inputs` for an existing folder:
-  copy the files whose `input_stats` differ, delete those the base no longer has, log the number.
+  `sub.dat`, `rsv.dat`, `sw_data.out`, `sw_output.dat`, the page `fig_viewer.html` that `project.fig_viewer()` puts
+  there, and the manifest. A file that is not in this list counts as an input: the worst case is a refused resume with a
+  message, never a wrong number. Copying a whole folder keeps using `_OUTPUT_IGNORE`.
+- [ ] **Step 3: Refresh reused worker folders.** `setup(overwrite=False)` calls `_sync_inputs` for an existing folder.
+  It copies the files whose `input_stats` differ with `_copy_over`, makes the files that the base no longer has writable
+  and deletes them, and the number is logged. It leaves out the parameter files that the last job changed
+  (`_baseline_files` for the `extensions` in the manifest), because every job restores them before it starts. Copying
+  them here too took 37 s for 4,000 files in one folder; without them the check of 10,000 files takes 1 to 2 s.
 - [ ] **Step 4: Let equal size and time mean equal content.** `copy_over` gives the copy the times of the source
   (`os.utime` before `os.replace`), and `_backup_state` copies with `shutil.copy2`. Otherwise every sequential run
   would look like a change.
-- [ ] **Step 5: Check the inputs on resume.** `SWATProject.calibration` compares `txinout_inputs`. Missing: warn
-  `cannot verify that TxtInOut is unchanged`. Different: `ValueError("TxtInOut changed since session <name> was
+- [ ] **Step 5: Check the inputs on resume.** `SWATProject.calibration` compares `txinout_inputs`. Missing, as in every
+  session of 0.3.2: warn `cannot verify that TxtInOut is unchanged` and leave the key out of the signature that
+  `check_signature` compares. Different: `ValueError("TxtInOut changed since session <name> was
   written: use a new session name. If it is still the same model, delete 'txinout_inputs' from the session.json of
   that session.")`. `ScenarioBatch.run` first replaces a stored fingerprint that equals
   `txinout_fingerprint(base, _OUTPUT_IGNORE)`, the value 0.3.2 wrote, by the new one.
 - [ ] **Step 6: Run all product tests.** Expected: 0 failed. The CHANGELOG says that worker folders follow `TxtInOut`
   and that a session is no longer resumed after its inputs changed. Commit.
+- [ ] **Step 7 (owner, with step 9 of task 1; the files stay local).** Run SWAT once in a copy of a real `TxtInOut` and
+  compare `txinout_fingerprint` before and after. If it differs, add the new names to `_SWAT_WRITTEN`: the list comes
+  from the source of revision 692 and from the names inside the program of revision 695.
 
-### Task 2b: `clean-2b-analysis` (F12, F13, F15)
+### Task 2b: `clean-2b-api` (F12, F13, F15, F16)
 
 **Files:**
-- Modify: `analysis/sensitivity.py`, `analysis/evaluate.py`, `docs/sample_run_single.py`
-- Test: `tests/test_sensitivity.py`, `tests/test_evaluate.py`; create `tests/test_samples.py`
+- Modify: `analysis/sensitivity.py`, `analysis/evaluate.py`, `docs/sample_run_single.py`, `spyswat/logger.py`
+- Test: `tests/test_sensitivity.py`, `tests/test_evaluate.py`; create `tests/test_samples.py`, `tests/test_logger.py`
 
 **Interfaces:**
 - Produces: `seed=None` as the last parameter of `morris_salib` and `sobol_method`; all four sensitivity methods take
@@ -252,6 +263,7 @@ def test_a_bug_in_a_metric_is_raised(monkeypatch):
 | `test_salib_methods_accept_a_seed[morris_salib, sobol_method]` | `last_samples` is equal for seeds 3 and 3, not for 3 and 4 |
 | `test_period_of_a_monthly_simulation_may_end_on_the_last_day[MS, None]` | months of 2000, period 2000-07-01 to 2000-12-31 → `n` is 6; to 2001-01-01 → `ValueError`, match `after the simulation end 2000-12-31` |
 | `test_sample_run_single[daily, monthly]` | the sample with its paths moved to the test folder and `SWATProject.run` replaced by a function that writes `output.rch` → the printed table holds `calib` and `valid` |
+| `test_parallel_runs_use_the_chosen_log_file[relative, absolute]` | `Logger.init(log_dir=...)`, `os.chdir` to an empty folder, one record through `init_queue_listener()` → the record is in the chosen `run.log`, the empty folder stays empty |
 
 - [ ] **Step 2: Correct Morris.** An effect is the change of the score divided by the change of the parameter as a share
   of its range. Base levels come from the lower half, `rng.choice(n_levels // 2, n_params) / (n_levels - 1)`, so base
@@ -263,7 +275,10 @@ def test_a_bug_in_a_metric_is_raised(monkeypatch):
   `pd.offsets.MonthEnd(0)` to the last date before the periods are checked.
 - [ ] **Step 5: Correct the sample.** Step 6 of the sample sets
   `sim.index = project.get_date_range(project.FileCIO.get_iprint())`.
-- [ ] **Step 6: Run all product tests.** Expected: 0 failed. The CHANGELOG says that `mu`, `mu_star` and `sigma` of
+- [ ] **Step 6: Use one log file.** `Logger.init` keeps the absolute path of the file it opened, and
+  `init_queue_listener` opens that path. The new test starts with `Logger._initialized` set to `False` and removes the
+  handlers it added, because `init` works once per process.
+- [ ] **Step 7: Run all product tests.** Expected: 0 failed. The CHANGELOG says that `mu`, `mu_star` and `sigma` of
   `morris` now describe the whole range and cannot be compared with older results. Commit.
 
 ### Task 3: `clean-3-licence` (F2, F4; needs Q1 and Q7)

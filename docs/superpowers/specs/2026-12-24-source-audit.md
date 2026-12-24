@@ -2,7 +2,7 @@
 
 Date: 2026-12-24. Status: findings for the owner's decision. Nothing under `spyswat/` was changed.
 Audited: commit `e7db67d` (0.3.2 plus the rain-width fix in `Weather.writePcp`); line numbers refer to it.
-F11 to F15 were added on the same day, after every step of the documented API had been used on a synthetic project.
+F11 to F16 were added on the same day, after every step of the documented API had been used on a synthetic project.
 Plan: [source cleanup](../plans/2026-12-24-source-cleanup.md).
 
 ## In short
@@ -51,6 +51,7 @@ Priority = (impact + risk) × (6 − effort), each from 1 to 5.
 | F13 | The sample stops, sensitivity refuses a documented form | 3 | 2 | 1 | 25 | 2b |
 | F14 | A stored scenario batch cannot be continued | 3 | 2 | 1 | 25 | 2a |
 | F15 | Monthly models refuse the last day of the simulation | 3 | 2 | 1 | 25 | 2b |
+| F16 | Parallel runs stop when the log is in another folder | 3 | 2 | 1 | 25 | 2b |
 | F9 | Unused code | 2 | 2 | 2 | 16 | 7 |
 | F8 | One new process pool per chunk | 4 | 1 | 3 | 15 | own plan |
 | F10 | 19 functions over 100 lines | 3 | 2 | 3 | 15 | own plan |
@@ -153,13 +154,21 @@ are also cut off at the upper bound (line 376): with the default four levels, on
 ### F14. Scenario batches
 
 `txinout_fingerprint` leaves out `output.*` and `watout.dat`. SWAT also rewrites `input.std`, `hyd.out`, `fin.fin` and
-others, so after one run inside `TxtInOut` a stored batch is refused: `scenario 'today' inputs changed`. The files
-that SWAT writes were read from the [source of SWAT 2012](https://github.com/crazyzlj/SWAT), revision 692.
+others, so after one run inside `TxtInOut` a stored batch is refused: `scenario 'today' inputs changed`. The page that
+`project.fig_viewer()` puts into the folder has the same effect. The names of the files that SWAT writes come from the
+[source of SWAT 2012](https://github.com/crazyzlj/SWAT), revision 692, and from the text inside `src/swat_695.exe`.
 
 ### F15. Monthly models
 
 With monthly print, a period that ends on the last simulated day is refused: `Period 'valid' ends 2012-12-31 after
 the simulation end 2012-12-01` (`evaluate.py:413`). A calibration stops after its first batch. `2012-12-01` works.
+
+### F16. Log folder
+
+`Logger.init(log_dir=...)` chooses where the log goes, by default `logs/` in the current folder. Parallel runs ignore
+the choice and open `logs/run.log` in the folder that is current at that moment (`spyswat/logger.py:158`). Without a
+`logs/` folder there, after another `log_dir` or after `os.chdir`, every parallel run stops with `FileNotFoundError`.
+The tests replace this function, so none of them shows it.
 
 ## Already promised for 0.4.0
 
@@ -182,11 +191,11 @@ mostly annotations.
 
 ## How this was checked
 
-- Every defect in F1 and F11 to F15 was reproduced with synthetic files. **No real SWAT project was used and SWAT was
+- Every defect in F1 and F11 to F16 was reproduced with synthetic files. **No real SWAT project was used and SWAT was
   not run**: a small program took its place, with daily and with monthly print. The plan therefore asks the owner for
   one local comparison. `watout.dat` could not be verified.
-- The eight tasks for 0.3.3 were tried together in a throw-away copy with the refreshed lock and SALib: 780 product
-  tests passed (645 of today, 15 formerly skipped, 120 new), none skipped; ruff and the gate reported nothing. The
+- The eight tasks for 0.3.3 were tried together in a throw-away copy with the refreshed lock and SALib: 783 product
+  tests passed (645 of today, 15 formerly skipped, 123 new), none skipped; ruff and the gate reported nothing. The
   commands of the GitHub Actions workflow were run locally, the workflow itself was not.
-- The tests did not show F11 to F15; using the API from a new user's side did. The first correction of F11 was wrong for
+- The tests did not show F11 to F16; using the API from a new user's side did. The first correction of F11 was wrong for
   the same reason that hid F14: the program in place of SWAT wrote only `output.rch`.

@@ -57,3 +57,17 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Not verified: a real SWAT project, the workflow on GitHub, installation from GitHub.
 - Long-term finding: a program that stands in for SWAT must also write `input.std`, `hyd.out` and the other files SWAT rewrites at every run; without them a test about changed inputs proves nothing.
 - Previous commit: 6e06d21
+
+## 2026-12-24 18:04 · Claude Opus 5.6 (coordinator, single session) · review round 3, finding F16
+- Review round 3 at `f5199c0`, same reviewer: PASS, 3 groups of Minor (`.agents/reviews/harn-5-3.md`). Checked against the code and by measurement:
+  1. Interfaces and step 5 of task 2a: right, now spelled out.
+  2. List of written files: right. `project.fig_viewer()` writes `fig_viewer.html` into `TxtInOut`, and the program of revision 695 also names `sw_data.out` and `sw_output.dat`. All added; task 2a gets a check on a real project.
+  3. `_sync_inputs`: right, and more than minor. Copying back the parameter files of the last job took 37 s for 4,000 files in one folder; they are now left to the next job (1.8 s). A read-only file stopped `setup()`: corrected. One comparison per worker stays: 0.6 s for 10,000 files.
+  4. Sessions of 0.3.2: no change. They hold no fingerprint, so the library can only warn or refuse all of them.
+- New finding F16, seen when example scripts ran in a folder without `logs/`: parallel runs ignore the folder given to `Logger.init`. Added to the audit and to task 2b, now `clean-2b-api`.
+- Trial again: product tests → 783 passed / 0 skipped / 0 failed; ruff → no finding; `check_guardrails.py` → 0 violations. In the order of the plan: 120 passed in the seven test files of tasks 2a and 2b.
+- Files changed: the audit, the plan, `.agents/reviews/harn-5-3.md`, the report, the task (`files_allowed`), this log.
+- Next: the reviewer confirms the new SHA (round 4).
+- Not verified: a real SWAT project, the workflow on GitHub, installation from GitHub.
+- Long-term finding: run example scripts in an empty folder and from another current folder; leftovers of earlier runs hide a missing folder.
+- Previous commit: f5199c0
