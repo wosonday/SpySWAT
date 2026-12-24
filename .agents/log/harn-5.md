@@ -31,3 +31,19 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Checks: secret and personal-data scan of the staged changes → clean. The tests run again on the committed tree while the review runs; the result follows in the next entry.
 - Not verified: independent review (next step).
 - Previous commit: e7db67d
+
+## 2026-12-24 12:55 · Claude Opus 5.6 (coordinator, single session) · tests and review round 1
+- Checks on a clean clone of `e9e7014` (Windows, one process per file): `python -m pytest tests/` → 833 passed / 15 skipped / 0 failed.
+- Review round 1, `agy` `gemini-4-hydrogen-high`: PASS, no Blocker, 6 Minor (`.agents/reviews/harn-5-1.md`). Checked against the code:
+  1. "13 planned tests fail, not 11": 11 fail when run. `test_rch_keeps_the_minus_sign[5]` passes; the reviewer counted one character off. `test_unknown_layout_is_refused` passes for the wrong reason: its temporary folder name contains `layout`. The plan now matches `expected layout`, which fails on the current code and passes on the trial code: 12 must fail first.
+  2. `_id_shift` and `.dat` files: rule added to the plan.
+  3. `except TypeError`: no change. A mock without a folder should fail.
+  4. `AGENTS.md` tree: removed `SWATParamInfo` (no such class), added three missing entries.
+  5. `AGENTS.md` reviewer row: says who reviews code written by `agy-gemini`.
+  6. `.opencode/agents/reviewer.md`: reports to the coordinator.
+- Files changed: `AGENTS.md`, `.opencode/agents/reviewer.md`, the plan, and this task's notes.
+- friction: tool-error (`agy` on WSL is a snap and cannot read `/tmp`; the review ran with `agy` on Windows, same model)
+- Next: files outside `.agents/` changed, so the reviewer confirms the new SHA (round 2).
+- Not verified: a real SWAT project, the workflow on GitHub.
+- Long-term finding: with `tmp_path`, a `match=` word must not occur in the test's own name; the path in the message satisfies it.
+- Previous commit: e9e7014

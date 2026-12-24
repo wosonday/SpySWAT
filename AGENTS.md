@@ -27,6 +27,7 @@ TxtInOut file format with a Python API.
 spyswat/
 ├── swat_project.py                 ← SWATProject: top-level facade (param_file optional)
 ├── logger.py                       ← Logger: file/console logging, queue listener for workers
+├── swat_base/                      ← Weather, DBUtils, Parameters: separate tools, not used by the facade
 └── swat_calib/
     ├── core/
     │   ├── txinout.py              ← TxInOut: path management for TxtInOut/
@@ -35,12 +36,13 @@ spyswat/
     │   ├── run_state.py            ← Atomic copies, output freshness, StaleOutputError
     │   └── workingFolder_manager.py← WorkingFolderManager, WorkerResult: parallel worker dirs
     ├── io/
-    │   ├── parameters.py           ← SWATParam, SWATParamInfo
+    │   ├── parameters.py           ← SWATParam: reads the parameter file
     │   ├── readers.py              ← Fixed-width file readers
     │   ├── writers.py              ← Strict fixed-width writer, SWATFileFormatError
     │   ├── mapping_file.py         ← Maps ext → file type
     │   ├── mapping_output.py       ← Output file layouts
-    │   └── file_cio.py             ← FileCIO: sim dates, IPRINT, set(**values)
+    │   ├── file_cio.py             ← FileCIO: sim dates, IPRINT, set(**values)
+    │   └── observed_data.py        ← ObservedData: observations from CSV (not used by the facade)
     ├── calibration/
     │   ├── calib_manager.py        ← CalibrationManager: run_once, sandbox, run_iteration, run_batch,
     │   │                             check_observation_step()
@@ -70,7 +72,8 @@ spyswat/
     ├── run/
     │   └── run.py                  ← SWATRun: subprocess wrapper (timeout, kill on interrupt)
     ├── visualization/
-    │   └── fig_viewer.py           ← FigViewer: fig.fig → interactive HTML
+    │   ├── fig_viewer.py           ← FigViewer: fig.fig → interactive HTML
+    │   └── visualization.py        ← SWATVisualization: matplotlib figures
     └── utils/                      ← DATAParameter, output mapping info, param_loader
 docs/
 ├── sample_run_single.py / sample_run_parallel.py / sample_run_scenarios.py
@@ -279,7 +282,7 @@ summary for this repo. Each topic has one source; open it when you need it:
 | Worker, tier `nhanh` | OpenCode Free (`opencode/deepseek-v4.1-flash-free`, `.opencode/agents/worker-fast.md`) | same | 1–2 leaf files that already have tests (SNC 0–1, `C = 0`) |
 | Explore | OpenCode Free `explore`, or `agy` | nothing | `file:line` evidence, log summaries |
 | Auditor | Scripts/CI; a model may only explain a failure | `.agents/log/<ID>.md` | The deterministic gate, before any review |
-| Reviewer | `agy` `gemini-4-hydrogen-high` → `gemini-4-neon-high` → read-only Codex → Claude Opus. Ponytail `full` | `.agents/reviews/`, `.agents/memory/inbox/` | Fresh read-only session at the exact SHA; every Blocker carries a `class:` |
+| Reviewer | `agy` `gemini-4-hydrogen-high` → `gemini-4-neon-high` → read-only Codex → Claude Opus; code written by `agy-gemini` goes to `agy-3p` or Codex. Ponytail `full` | `.agents/reviews/`, `.agents/memory/inbox/` | Fresh read-only session at the exact SHA; every Blocker carries a `class:` |
 | Docs | `agy` `gemini-4-hydrogen-low` (`gemini-4-hydrogen-medium` for long docs) | docs, `.agents/reports/<ID>.md` | Updates affected docs after the review passes |
 
 - **Independent review means another model family, not another account.** `agy-gemini` code goes to

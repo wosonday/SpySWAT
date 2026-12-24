@@ -80,7 +80,7 @@ def read(tmp_path, name: str, line: str, header: int, columns):
 | `test_hru_number_with_five_digits` | `HRU` with number `12345`, 9 | `HRU, MON, AREAkm2` → 12345, 3, 1.5968 |
 | `test_sed_reach_number_width[4, 6]` | `reach(width, [E12, "  0.2000E+01", "  0.3000E+01"] + [E12] * 17)`, 1 | `RCH, MON, AREAkm2, SED_INtons, SED_OUTtons` → 12, 3, 1, 2, 3 |
 | `test_rch_keeps_the_minus_sign[4, 5, 6]` | `reach(width, [E12, " -0.2000E+01", " -0.3000E+01"] + [E12] * 56)`, 9 | `RCH, MON, AREAkm2, FLOW_INcms, FLOW_OUTcms` → 12, 3, 1, -2, -3 |
-| `test_unknown_layout_is_refused` | `"REACH   12        0  3 15 2000 " + E12 * 59`, 9 | `ValueError`, match `layout` |
+| `test_unknown_layout_is_refused` | `"REACH   12        0  3 15 2000 " + E12 * 59`, 9 | `ValueError`, match `expected layout` |
 
 - [ ] **Step 3: Extend `tests/test_outputs.py`.** `FakeTxInOut.get_output_file` returns
   `self.directory / f"output{ext}"`. Then add:
@@ -92,7 +92,9 @@ def read(tmp_path, name: str, line: str, header: int, columns):
   - `test_all_variables_printed`: line 65 is missing, empty, twenty zeros, or twenty zeros and then
     `    | IPDVAR 2 6`. `read_rch("FLOW_OUTcms", 2)` returns every day.
 - [ ] **Step 4: Run both files.** `python -m pytest tests/test_output_layouts.py tests/test_outputs.py -q`.
-  Expected: 11 failures: sub area, both HRU land-use tests, `sed[6]`, `rch[4]`, `rch[6]`, monthly (2), selected (3).
+  Expected: 12 failures: sub area, both HRU land-use tests, `sed[6]`, `rch[4]`, `rch[6]`, unknown layout,
+  monthly (2), selected (3). Match two words, `expected layout`: the word `layout` alone is in the name of the
+  test's temporary folder, so it matches every message that shows the path.
 - [ ] **Step 5: Correct the readers.**
   - `ReachMapping`: `RCH` (6, 10), `GIS` (11, 19), `MON` (20, 25), every other column from (a, b) to
     (a − 2, b − 1). `SubbasinMapping`: `AREAkm2` (25, 35), `PRECIP` (35, 45), `MON` unchanged, every other
@@ -100,7 +102,7 @@ def read(tmp_path, name: str, line: str, header: int, columns):
   - `_id_shift`: the first decimal point of a data line belongs to the area. Without the object number, 24
     characters come before it in `.rch` and `.sed`, 20 in `.sub`, 29 in `.hru`. The rest is the width of the
     number (mapping: 4, 4, 5, 5). Refuse a width outside 4 to 7. Take it from the first data line and shift the
-    end of the number column and every later column.
+    end of the number column and every later column. Leave `.dat` alone: `watout.dat` has no such number.
   - Columns with `dtype` `'str'` in the mapping stay text.
 - [ ] **Step 6: Give `read_sub` and `read_hru` the rules of `read_rch`.** All three refuse selected variables:
   `file.cio` line 65 for `.rch`, 67 for `.sub`, 69 for `.hru`; take the numbers at the start of the line and
