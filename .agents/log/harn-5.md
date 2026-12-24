@@ -81,3 +81,15 @@ Append-only. Correct a mistake by adding a new entry below it.
 - Not verified: a real SWAT project, the workflow on GitHub, installation from GitHub.
 - Next: the owner decides on the merge, on Q1 to Q7 and on who carries out the plan.
 - Previous commit: 42fe0cf
+
+## 2026-12-24 22:15 · Claude Opus 5.6 (coordinator, single session) · merge into main
+- The owner approved the merge and its commit and chose Copilot CLI for them. `copilot -p` (1.0.129) got a merge task with the exact SHA and one git command per step; push, reset, rebase, branch, tag and file writes were denied.
+- Merge commit `8c19218`: parents `e7db67d` and `78a175d`, tree equal to the tree of the branch, no conflict, `git diff e7db67d -- spyswat` empty.
+- Copilot stopped after the merge, because its permissions refused the last read-only check, `git log -1 --format="..."`, although `shell(git log)` was allowed. The coordinator ran the last two checks.
+- Audit on `main` (Windows, one process per file, `test_scenarios.py` in two halves): `python -m pytest tests/` → 833 passed / 15 skipped / 0 failed; `lint_harness.py` → 44 documents, 0 errors; `check_guardrails.py --allow-config-change` → the 30 known findings in mirrored files, and GUARD005 for the subject of the merge commit, which has the form of the earlier merges.
+- Files changed: the report and this log.
+- friction: tool-error (see the refused `git log` above)
+- Not pushed. The branch `feat/harn-5` still exists. The cleanup has not started.
+- Not verified: a real SWAT project, the workflow on GitHub.
+- Long-term finding: in a task for `copilot -p`, check SHAs with `git rev-parse`, which worked, not with `git log --format`.
+- Previous commit: 8c19218

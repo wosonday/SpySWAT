@@ -15,7 +15,8 @@
 - Auditor (scripts): 30 findings, all in mirrored files
 - Reviewer, `agy` `gemini-4-hydrogen-high` (the change was written by Claude): rounds 1 to 4 PASS without a Blocker,
   the last one at `42fe0cf`; later commits change only `.agents/`; `.agents/reviews/harn-5-<n>.md`
-- Merge into `main`: pending
+- Merge into `main`: `8c19218`, made by Copilot CLI at the owner's request. Audit on `main`: 833 passed, 15 skipped,
+  0 failed. Not pushed.
 
 ## Remaining work
 - Answers to Q1 to Q7 of the audit. Tasks 2, 2a and 2b of the plan need none and come first: they remove two ways to get
