@@ -1,5 +1,6 @@
 """Pure helpers for calibration parameter specifications and log columns."""
 
+from numbers import Real
 from typing import Dict, Tuple
 
 
@@ -14,7 +15,7 @@ def parse_spec(param_ranges: dict) -> Tuple[dict, dict, dict]:
     """
     bounds, methods, subbasins = {}, {}, {}
     for name, spec in param_ranges.items():
-        if isinstance(spec[0], (int, float)):
+        if isinstance(spec[0], Real):        # numpy numbers too
             # Old format: (min, max)
             if len(spec) > 2:
                 raise ValueError(

@@ -119,9 +119,12 @@ def evaluate(
     print_step = _normalise_freq(freq) if freq is not None else _infer_freq(sim_sites)
 
     obs_sites = _prepare_observations(obs_sites, print_step, step)
-    # Last real simulated day, before any monthly aggregation moves it back to
-    # the first of the month: a period may still end on that day.
+    # Last real simulated day: a period may end on it. Printed and aggregated months
+    # carry the date of their first day, so take it before the aggregation, and the
+    # end of the month when SWAT printed months.
     raw_max = max(s.index.max() for s in sim_sites.values())
+    if print_step == "MS":
+        raw_max += pd.offsets.MonthEnd(0)
     if step == "M" and print_step == "D":
         sim_sites = {
             key: _aggregate_to_months(series, _aggregation_method(key[0], agg))
@@ -286,7 +289,7 @@ def _check_step(step, agg) -> None:
 # ── print step and aggregation ───────────────────────────────────────────────
 
 def _normalise_freq(freq) -> str:
-    try:
+    try:  # boundary: parse
         return _FREQ_CODES[freq]
     except (KeyError, TypeError):
         raise ValueError(
@@ -314,7 +317,7 @@ def _prepare_observations(obs_sites: Dict[SiteKey, pd.Series],
     """Reject observations whose step differs from the (possibly monthly) simulation."""
     required = "MS" if step == "M" else print_step
     for key, series in obs_sites.items():
-        try:
+        try:  # boundary: parse
             check_observation_step(series.index, required)
         except ValueError as exc:
             raise ValueError(f"observed[{key!r}]: {exc}") from None
@@ -367,7 +370,7 @@ def _resolve_periods(periods, obs_sites: Mapping[SiteKey, pd.Series],
 
 
 def _period_bounds(name: str, bounds) -> Tuple[pd.Timestamp, pd.Timestamp]:
-    try:
+    try:  # boundary: parse
         start_raw, end_raw = bounds
     except (TypeError, ValueError):
         raise ValueError(
@@ -428,7 +431,4 @@ def _metric_value(analysis: SWATAnalysis, name: str,
         return float("nan")
     func = getattr(analysis, _METRIC_METHODS[name])
     with np.errstate(all="ignore"):
-        try:
-            return float(func(obs, sim))
-        except (ValueError, ZeroDivisionError):
-            return float("nan")
+        return float(func(obs, sim))

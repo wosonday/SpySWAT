@@ -34,11 +34,9 @@ def main():
     # 5. Run SWAT once
     project.run()
 
-    # 6. Read simulated discharge at reach 1
-    sim = project.Output.read_rch(
-        columns=["RCH", "MON", "FLOW_OUTcms"],
-        reach_id=1,
-    )["FLOW_OUTcms"]
+    # 6. Read simulated discharge at reach 1 and give every row its date
+    sim = project.Output.read_rch(columns="FLOW_OUTcms", reach_id=1)["FLOW_OUTcms"]
+    sim.index = project.get_date_range(project.FileCIO.get_iprint())
     print(f"Mean simulated flow: {sim.mean():.2f} m3/s")
 
     # 7. Evaluate against observations by period (pure: no SWAT run)

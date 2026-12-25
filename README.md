@@ -744,6 +744,10 @@ morris = project.sensitivity(
 print(morris["morris_indices"])
 ```
 
+`mu`, `mu_star` and `sigma` describe the change of the score over the whole range of a parameter, so parameters with different units can be compared. Up to version 0.3.2 they depended on the units: repeat a ranking made with `method="morris"`.
+
+All sensitivity methods take the same `param_ranges` as `calibration`, with method and subbasins: `"CN2.mgt": ((-0.2, 0.2), "r", [1, 2])`. `seed` repeats the samples of `morris`, `morris_salib` and `sobol`, and the confidence intervals of the last two.
+
 A trajectory that contains a failed run is dropped from the Morris indices. `sens = SWATSensitivity(project); sens.sobol_method(...)` (or `project.sensitivity(..., method="sobol")`) raises `RuntimeError` if any run failed, because Sobol indices need the complete sample; the expensive batch is not lost: `sens.last_samples` and `sens.last_scores` (NaN = failed) keep it. `morris_salib` and `sobol_method` need `pip install SALib`.
 
 ---
@@ -836,6 +840,13 @@ sub = project.Output.read_sub(columns=["SUB", "MON", "PRECIP", "SURQ"])
 
 # output.sed
 sed = project.Output.read_sed()
+```
+
+The rows carry no dates. For one reach, add them before `project.evaluate`:
+
+```python
+flow = project.Output.read_rch(columns="FLOW_OUTcms", reach_id=1)["FLOW_OUTcms"]
+flow.index = project.get_date_range(project.FileCIO.get_iprint())
 ```
 
 Common `output.rch` variables:

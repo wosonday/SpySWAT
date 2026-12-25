@@ -53,6 +53,7 @@ from pathlib import Path
 
 class Logger:
     _initialized: bool = False
+    _log_path: "Path | None" = None   # absolute path of the file that init() opened
     _listener: "logging.handlers.QueueListener | None" = None
     _log_queue = None   # multiprocessing.Manager().Queue() proxy — picklable, safe for ProcessPoolExecutor
     _manager  = None    # multiprocessing.SyncManager — must be kept alive while queue is in use
@@ -83,7 +84,7 @@ class Logger:
         if cls._initialized:
             return
 
-        log_path = Path(log_dir)
+        log_path = Path(log_dir).resolve()
         log_path.mkdir(parents=True, exist_ok=True)
         log_path = log_path / log_file
 
@@ -109,6 +110,7 @@ class Logger:
         root.addHandler(file_handler)
         root.addHandler(console_handler)
 
+        cls._log_path = log_path
         cls._initialized = True
 
     # ──────────────────────────────────────────────────────────────────
@@ -127,6 +129,9 @@ class Logger:
 
         Call once before launching a ProcessPoolExecutor.  If the listener is
         already running this is a no-op and the existing queue is returned.
+
+        Workers write to the file that ``init()`` opened. ``log_dir`` and ``log_file``
+        matter only when ``init()`` has not run yet.
 
         How it works
         ────────────
@@ -155,12 +160,11 @@ class Logger:
 
         import multiprocessing
 
-        log_path = Path(log_dir) / log_file
         fmt = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
         formatter = logging.Formatter(fmt)
 
         # Dedicated handlers for the listener thread (separate from main process)
-        worker_file = logging.FileHandler(log_path, mode="a", encoding="utf-8")
+        worker_file = logging.FileHandler(cls._log_path, mode="a", encoding="utf-8")
         worker_file.setLevel(level)
         worker_file.setFormatter(formatter)
 
