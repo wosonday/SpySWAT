@@ -32,3 +32,16 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Checks: 32 tests of the script pass. All product tests at 6f299a2 except `tests/test_scenarios.py` → 686 passed / 5 skipped; that
   file was stopped after 15 minutes on a busy computer and runs again in the next step.
 - Long-term finding: a check script has to fail when it compared nothing.
+
+## 2026-12-25 · Claude Code (Opus 5.6) · review round 2, small fixes
+- `agy` `gemini-4-hydrogen-high` at 624b511: PASS, three Minor; it checked all `SubbasinMapping` columns against the SWAT source.
+- Done: an unreadable `--work` folder showed its path on the screen (test failed before); file descriptors are saved after the
+  log file is open; tests for `swat.log` and for fields of 12 stars.
+- Checks: 35 tests of the script pass. At 624b511: `tests/test_scenarios.py` 37 passed / 1 failed; the other files of round 1
+  686 passed / 5 skipped at 6f299a2, and only the script and its tests changed since.
+- The failed test, `test_exception_mid_batch_saves_finished_rows_and_resume_skips`, needs its batch to end within the 10 s of
+  `_SAVE_INTERVAL_S`; it took 12 s at 100 % CPU, alone as well, and passes with a longer interval. It failed on `main` too.
+- New finding, not fixed (out of scope): `hruaa.f` of revision 692 prints the HRU number of the last block with i7 (format 1001,
+  the default branch), the other blocks with i5. With such a file `read_hru` stops with an error for monthly print. Whether
+  revision 695 does the same is not known; a monthly run of the check script on a real project shows it.
+- Previous commit: 624b511

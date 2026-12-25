@@ -231,8 +231,8 @@ def send_child_output_to(path: Path):
     """Programs started inside the block write to ``path``: the messages of SWAT may hold names and paths."""
     sys.stdout.flush()
     sys.stderr.flush()
-    saved = os.dup(1), os.dup(2)
     with open(path, "ab") as f:
+        saved = os.dup(1), os.dup(2)
         os.dup2(f.fileno(), 1)
         os.dup2(f.fileno(), 2)
     try:
@@ -308,7 +308,10 @@ def check_project(source: Path, work: Path, exe: Path, args: argparse.Namespace,
 
 def main(argv=None) -> int:
     args = parse_arguments(argv)
-    reason = find_reason_not_to_start(args)
+    try:  # boundary: ui
+        reason = find_reason_not_to_start(args)
+    except OSError as exc:
+        reason = f"a folder cannot be read ({type(exc).__name__})"
     if reason:
         print(f"Cannot start: {reason}")
         return 2

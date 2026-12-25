@@ -5,6 +5,8 @@ The synthetic outputs follow the FORMAT statements of SWAT itself, not the table
 import importlib.util
 import logging
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -134,6 +136,10 @@ def test_split_numbers(script, text, numbers):
     assert script.split_numbers(text, 10) == pytest.approx(numbers, nan_ok=True, abs=0)
 
 
+def test_split_numbers_of_twelve_characters(script):
+    assert script.split_numbers("*" * 24 + "  0.1000E+01", 12) == pytest.approx([NAN, NAN, 1.0], nan_ok=True, abs=0)
+
+
 @pytest.mark.parametrize("line, ids", [
     ("AGRR    9 000070002    7    0    3.15968E+01", ("AGRR", "9", "000070002", "7", "0", "3")),
     ("AGRR12345 00007000210000    0 2000.15968E+01", ("AGRR", "12345", "000070002", "10000", "0", "2000")),
@@ -254,6 +260,27 @@ def test_the_work_folder_may_not_lie_in_the_project(check, script, tmp_path, cap
     inside = check.source / "check"
     assert script.main(["--txtinout", str(check.source), "--work", str(inside), "--no-run"]) == 2
     assert not inside.exists() and "inside" in capsys.readouterr().out
+
+
+def test_an_unreadable_work_folder_shows_no_path(check, script, tmp_path, monkeypatch, capsys):
+    work = tmp_path / "locked"
+    work.mkdir()
+
+    def refuse(folder):
+        raise PermissionError(13, "Access is denied", str(folder))
+    monkeypatch.setattr(Path, "iterdir", refuse)
+    assert script.main(["--txtinout", str(check.source), "--work", str(work), "--no-run"]) == 2
+    printed = capsys.readouterr()
+    assert "PermissionError" in printed.out and str(tmp_path) not in printed.out + printed.err
+
+
+def test_messages_of_swat_go_to_the_log(script, tmp_path, capfd):
+    with script.send_child_output_to(tmp_path / "swat.log"):
+        subprocess.run([sys.executable, "-c", "import os; os.write(1, b'to out '); os.write(2, b'to err')"], check=True)
+    print("back")
+    screen = "".join(capfd.readouterr())
+    assert (tmp_path / "swat.log").read_text() == "to out to err"
+    assert "back" in screen and "to out" not in screen and "to err" not in screen
 
 
 def test_a_work_folder_in_use_is_refused(check, tmp_path):
