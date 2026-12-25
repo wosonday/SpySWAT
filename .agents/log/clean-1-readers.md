@@ -21,3 +21,14 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Not verified: no real SWAT project, no real `output.sed`; plan step 9 stays with the owner.
 - Long-term finding: test a changed reader with a project that already works around the old behaviour.
 - Previous commit: a732eb9
+
+## 2026-12-25 07:01 · Claude Code (Opus 5.6) · review round 1
+- `agy` `gemini-4-hydrogen-high` at 0243b2c: PASS, no Blocker, six Minor findings. No code change:
+  - Variable codes separated by commas in `file.cio`: SWAT writes and reads this line as `20i4`; not a layout to support.
+    A digit such as a superscript still stops with an error.
+  - `read_sub` and `read_hru` accept yearly print and read `file.cio` twice: older behaviour, out of scope.
+  - A registered table whose id column includes a leading space: the table has to follow the Fortran format.
+  - More tests (last columns, a single printed unit, lines 67 and 69): the tests cover every colspec boundary the plan
+    names; candidates for a later test task.
+  - The CHANGELOG names the 6-character case for `output.sed`, the only one seen in the Fortran source.
+- Long-term finding: none
