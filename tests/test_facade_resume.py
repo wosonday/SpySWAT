@@ -128,8 +128,11 @@ def test_resume_refuses_changed_inputs(proj):
     (Path(proj.txinout.directory) / "input.std").write_text("written by swat.exe\n")
     proj.calibration(PARAM_RANGES, _obs(), CALIB, **options)
     (Path(proj.txinout.directory) / "pcp1.pcp").write_text("new rain\n")
+    session = proj.working_folder / "calibration_results" / "s"
+    before = {p: p.read_bytes() for p in session.rglob("*") if p.is_file()}
     with pytest.raises(ValueError, match="TxtInOut changed since session s was written"):
         proj.calibration(PARAM_RANGES, _obs(), CALIB, **options)
+    assert before and {p: p.read_bytes() for p in session.rglob("*") if p.is_file()} == before
 
 
 def test_resume_accepts_a_session_without_inputs(proj, caplog):

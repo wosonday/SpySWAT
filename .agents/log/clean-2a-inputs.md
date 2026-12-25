@@ -19,3 +19,17 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
   inside the program of revision 695; plan step 7 stays with the owner.
 - Long-term finding: none
 - Previous commit: 51dd694
+
+## 2026-12-25 07:12 · Claude Code (Opus 5.6) · review round 1, rework 1
+- `agy` `gemini-4-hydrogen-high` at e578d1d: FAIL, one Blocker, six Minor. The session id was removed from the stored file.
+- Blocker fixed. A file whose name changed only its case was copied and then deleted in the worker folder, because
+  Windows treats both names as one file. Files are now removed first, and a parameter file is left to the next job only
+  when the folder has it. New test `test_setup_follows_names_that_change_only_their_case`: failed before, passes after.
+- Minor, done: the refusal test also checks that the stored session is unchanged.
+- Minor, no change: `null` lists in the manifest or the batch signature (the library writes both files atomically and
+  always as lists); worker folders are updated before a resume is refused (harmless, the session is untouched);
+  `setup_parallel()` in the README is the method of the example above it; `output*.*` also covers `output2.std` and
+  `outputb.hru`; restoring edited parameter files and missing manifests have older tests.
+- Checks: all product tests on Windows, Python 3.12, SALib installed → 684 passed / 5 skipped / 0 failed.
+- The branch was put on top of the review commit of `fix/clean-1-readers`; the earlier 51dd694 is now 56f2630.
+- Long-term finding: file names that differ only in case are one file on Windows; remove before copying.

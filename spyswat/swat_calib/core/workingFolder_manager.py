@@ -148,13 +148,14 @@ def _sync_inputs(baseline: TxInOut, worker_dir: Path) -> int:
     last_exts = (_read_manifest(worker_dir) or {}).get("extensions", [])
     left_to_job = {f.name for f in _baseline_files(baseline, last_exts)}
     wanted, present = input_stats(baseline.directory), input_stats(worker_dir)
-    changed = [name for name, stats in wanted.items() if present.get(name) != stats and name not in left_to_job]
+    changed = [name for name, stats in wanted.items()
+               if name not in present or (present[name] != stats and name not in left_to_job)]
     removed = present.keys() - wanted.keys()
-    for name in changed:
-        _copy_over(Path(baseline.directory) / name, worker_dir / name)
-    for name in removed:
+    for name in removed:      # before copying: on Windows a.pcp and A.PCP are one file
         os.chmod(worker_dir / name, stat.S_IREAD | stat.S_IWRITE)
         (worker_dir / name).unlink()
+    for name in changed:
+        _copy_over(Path(baseline.directory) / name, worker_dir / name)
     return len(changed) + len(removed)
 
 

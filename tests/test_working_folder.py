@@ -163,6 +163,22 @@ def test_setup_updates_a_reused_worker_folder(env):
         assert _input_files(folder) == _input_files(base)
 
 
+def test_setup_follows_names_that_change_only_their_case(env):
+    base = env[1]
+    (base / "PCP1.PCP").write_text("old rain\n")
+    wf = make_wf(env)
+    assert all(r.ok for r in wf.run_parallel("exe", param_sets=[REL, REL], runner=fake_runner))
+    (base / "PCP1.PCP").unlink()                 # on Windows the old and the new name are one file
+    (base / "pcp1.pcp").write_text("new rain\n")
+    mgt = next(base.glob("*.mgt"))
+    text = mgt.read_bytes()
+    mgt.unlink()
+    (base / mgt.name.upper()).write_bytes(text)
+    for folder in wf.setup():
+        assert _input_files(folder).keys() == _input_files(base).keys()
+        assert (folder / "pcp1.pcp").read_text() == "new rain\n"
+
+
 def test_setup_leaves_parameter_files_to_the_next_job(env, monkeypatch):
     wf = make_wf(env)
     assert all(r.ok for r in wf.run_parallel("exe", param_sets=[REL, REL], runner=fake_runner))
