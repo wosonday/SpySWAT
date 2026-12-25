@@ -317,6 +317,18 @@ class ScenarioBatch:
                 freqs[s.name] = FileCIO(TxInOut(s.txinout_dir or default_base)).get_iprint()
         return freqs
 
+    def _check_print_steps(self, jobs: List[Job], files: set) -> None:
+        """Raise ValueError when SWAT would print results that the batch cannot read."""
+        default_base = self.project.txinout.directory      # a folder without file.cio fails its own jobs later
+        usable = [j for j in jobs if Path(j.scenario.txinout_dir or default_base, "file.cio").is_file()]
+        for name, freq in self._get_print_steps(usable).items():
+            if freq == "YS":
+                raise ValueError(f"Scenario {name!r} prints yearly results (IPRINT = 2); a batch needs "
+                                 f"IPRINT = 1 (daily) or 0 (monthly)")
+            if freq != "D" and "sed" in files:
+                raise ValueError(f"output.sed can only be read with daily print (IPRINT = 1), not for scenario "
+                                 f"{name!r} ({freq}); output.rch has SED_OUTtons as well")
+
     def _check_observation_steps(self, jobs: List[Job], observed) -> None:
         """Raise ValueError when an observation step differs from the print step of an
         evaluated scenario (evaluate=False scenarios are skipped)."""
@@ -410,11 +422,7 @@ class ScenarioBatch:
 
         outs = normalise_outputs(outputs)
         files = {split_name(name)[0] for name in outs}
-        if "sed" in files:
-            for name, freq in self._get_print_steps(jobs).items():
-                if freq != "D":
-                    raise ValueError(f"output.sed can only be read with daily print (IPRINT = 1); scenario "
-                                     f"{name!r} prints {freq}. output.rch has SED_OUTtons as well")
+        self._check_print_steps(jobs, files)
         obs_payload: Optional[dict] = None
         if observed:
             obs_payload = {}

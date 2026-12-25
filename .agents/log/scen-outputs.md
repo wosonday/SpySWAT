@@ -16,3 +16,15 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Not verified: no real SWAT project.
 - Long-term finding: before a FORMAT statement counts as evidence, follow the condition that selects it.
 - Previous commit: beb0b6f
+
+## 2026-12-25 · Claude Code (Opus 5.6) · review round 1, small fixes
+- `agy` `gemini-4-hydrogen-high` at 91fd66b: PASS, no Blocker. It confirmed the withdrawal about format 1001.
+- Done: yearly print stops before SWAT starts, for all files; a file without rows gets a clear message (both tests failed before);
+  tests for a skipped year, `Scenario.cio` with IPRINT, one subbasin, changed numbers, a variable given twice.
+- No change: floats and booleans as numbers behave as before this branch; memory: 243 MB is the whole process, about 90 MB of it
+  Python and pandas; registered mappings with a dot in a name do not exist.
+- Files changed besides those named above: `swat_project.py` (docstring), `ARCHITECTURE.md`, `CHANGELOG.md`, both READMEs, the sample.
+- Checks: `tests/test_scenario_outputs.py` 28 passed, `tests/test_scenarios.py` (unchanged) 38 passed; all other product tests at
+  91fd66b 706 passed / 5 skipped / 0 failed.
+- Long-term finding: check the settings that make a long run useless before the run.
+- Previous commit: 91fd66b

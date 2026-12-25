@@ -28,7 +28,8 @@ BASE = [Scenario("base")]
 def get_blocks(folder: Path) -> list[tuple[str, int]]:
     """(MON as printed, number of the step) of every block of rows for the file.cio in ``folder``."""
     cio = (folder / "file.cio").read_text().splitlines()
-    nbyr, first, iprint = (int(cio[i][12:16]) for i in (7, 8, 58))
+    nbyr, first, iprint, skipped = (int(cio[i][12:16]) for i in (7, 8, 58, 59))
+    nbyr, first = nbyr - skipped, first + skipped
     years = range(first, first + nbyr)
     if iprint == 1:
         days = pd.date_range(f"{first}-01-01", f"{first + nbyr - 1}-12-31")
@@ -77,6 +78,26 @@ def shifted_dates_runner(worker_dir: str) -> None:
 
 def fail_if_called(worker_dir: str) -> None:
     raise AssertionError("SWAT was started")
+
+
+def one_subbasin_runner(worker_dir: str) -> None:
+    all_files_runner(worker_dir)
+    path = Path(worker_dir) / "output.sub"
+    lines = path.read_text().splitlines(keepends=True)
+    path.write_text("".join(lines[:9] + lines[9::len(UNITS)]))
+
+
+def other_numbers_runner(worker_dir: str) -> None:
+    all_files_runner(worker_dir)
+    path = Path(worker_dir) / "output.sub"
+    lines = path.read_text().splitlines(keepends=True)
+    lines[12], lines[13] = lines[13], lines[12]                        # second day: 2, 1, 3
+    path.write_text("".join(lines))
+
+
+def no_rows_runner(worker_dir: str) -> None:
+    all_files_runner(worker_dir)
+    (Path(worker_dir) / "output.sub").write_text("\n" * 9)
 
 
 def set_iprint(txinout: Path, value: int) -> None:
@@ -137,6 +158,34 @@ def test_monthly_print_gives_the_months_only(env):
                                [get_value(35.0, 3, step, HRU_ET) for step in range(24)], atol=1e-3)
 
 
+def test_scenario_with_its_own_print_step_and_skipped_year(env):
+    batch = ScenarioBatch(make_project(env, n=1), env[0] / "res")
+    own = Scenario("own", evaluate=False, cio={"IPRINT": 0, "NYSKIP": 1})
+    out = batch.run([own], PARAMS[:1], outputs={"sub": {"WYLD": [np.int64(3)]}}, runner=all_files_runner)
+    assert out.failed == []
+    water = out.series("WYLD")[("own", "p_none", 3)]
+    assert (len(water), water.index[0]) == (12, pd.Timestamp("2001-01-01"))
+    np.testing.assert_allclose(water, [get_value(35.0, 3, step, SUB_WYLD) for step in range(12)], atol=1e-3)
+    with pytest.raises(ValueError, match="output.sed.*daily.*'own'"):
+        batch.run([own], PARAMS[:1], outputs={"sed": {"SED_OUTtons": [1]}}, runner=fail_if_called, resume=False)
+
+
+@pytest.mark.parametrize("iprint", [0, 1])
+def test_a_model_with_one_subbasin(env, iprint):
+    set_iprint(env[1], iprint)
+    out = run(env, {"sub": {"WYLD": "all"}}, runner=one_subbasin_runner)
+    assert out.failed == []
+    np.testing.assert_allclose(out.series("WYLD")[("base", "p_none", 1)],
+                               [get_value(35.0, 1, step, SUB_WYLD) for step in range([24, 731][iprint])], atol=1e-3)
+
+
+@pytest.mark.parametrize("outputs", [{"FLOW_OUTcms": [1]}, {"sub": {"WYLD": "all"}}])
+def test_yearly_print_stops_before_swat(env, outputs):
+    set_iprint(env[1], 2)
+    with pytest.raises(ValueError, match="'base'.*yearly.*IPRINT"):
+        run(env, outputs, runner=fail_if_called)
+
+
 def test_the_old_form_keeps_its_files_and_still_resumes(env):
     old = run(env, {"FLOW_OUTcms": [1, 2]})
     table = pd.read_csv(old.results[0].series_path)
@@ -165,6 +214,7 @@ def test_both_forms_in_one_call_and_another_request_does_not_resume(env):
     ({"sub": {"WYLD": "ALL"}}, "'ALL'"),
     ({"sub": {"WYLD": []}}, "WYLD"),
     ({"sub": {}}, "sub"),
+    ({"FLOW_OUTcms": [1], "rch": {"FLOW_OUTcms": [2]}}, "'FLOW_OUTcms'.*twice"),
     ({}, "at least one"),
 ])
 def test_wrong_requests_stop_before_swat(env, outputs, message):
@@ -192,9 +242,14 @@ def test_an_unknown_number_fails_the_job_with_its_name(env):
     assert "HRU 99 not found in output.hru" in out.failed[0].error
 
 
-def test_rows_of_other_dates_fail_the_job(env):
-    out = run(env, {"sub": {"WYLD": [1]}}, runner=shifted_dates_runner)
-    assert "output.sub" in out.failed[0].error and "file.cio" in out.failed[0].error
+@pytest.mark.parametrize("runner, message", [
+    (shifted_dates_runner, "output.sub does not fit the period in file.cio"),
+    (other_numbers_runner, "output.sub does not list the same subbasin numbers"),
+    (no_rows_runner, "output.sub has 0 rows"),
+])
+def test_unusable_rows_fail_the_job(env, runner, message):
+    out = run(env, {"sub": {"WYLD": [1]}}, runner=runner)
+    assert message in out.failed[0].error
 
 
 def test_output_of_an_earlier_job_is_never_read(env):

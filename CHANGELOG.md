@@ -20,8 +20,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `mu`, `mu_star` and `sigma` of `sensitivity(method="morris")` now describe the whole range of each parameter and
   cannot be compared with older results.
 - `sobol_method` needs a SALib that has `SALib.sample.sobol`; the fallback for older versions is gone.
-- `project.scenarios(...)` raises `ValueError` for an unknown variable before SWAT starts, and a job fails when the dates in
-  an output file do not fit `file.cio`.
+- `project.scenarios(...)` raises `ValueError` for an unknown variable or yearly print (`IPRINT = 2`) before SWAT
+  starts, and a job fails when the dates in an output file do not fit `file.cio`.
 - Repository only, not part of the package: team workflow harness synced to v4.2 (`harn-5`).
 
 ### Added

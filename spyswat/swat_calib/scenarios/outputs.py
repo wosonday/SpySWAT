@@ -87,7 +87,7 @@ def _read_file(output: OutputFileManager, file: str, wanted: dict[str, Numbers],
     rows = getattr(output, f"read_{file}")(columns=list(wanted))
     ids = rows[id_column].to_numpy().astype(int)
     width = len(np.unique(ids))                      # rows of one date
-    if len(rows) != width * len(dates):
+    if not width or len(rows) != width * len(dates):
         raise ValueError(f"output.{file} has {len(rows)} rows for {width} {word} numbers but file.cio ({freq}) "
                          f"implies {len(dates)} dates ({dates[0].date()} .. {dates[-1].date()})")
     ids = ids.reshape(-1, width)
