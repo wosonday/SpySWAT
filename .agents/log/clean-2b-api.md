@@ -38,3 +38,8 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Minor, done: the test without observations also checks the bounds. The other Minor findings repeat round 1.
 - Checks: `tests/test_sensitivity.py` → 34 passed; the known function gives the same numbers as before.
 - Long-term finding: a new divisor needs a test of its sign, not only of its size.
+
+## 2026-12-25 · Claude Code (Opus 5.6) · review round 3
+- `agy` `gemini-4-hydrogen-high` at 59ca229: PASS, no Blocker. The Minor findings repeat rounds 1 and 2, whose answers stay.
+- All product tests at 59ca229 on Windows, Python 3.12, SALib installed → 709 passed / 5 skipped / 0 failed.
+- Long-term finding: none
