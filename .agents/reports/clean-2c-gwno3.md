@@ -23,6 +23,5 @@
 ## Open
 
 - Not tried on a real SWAT project; this is the purpose of the script.
-- `read_hru` with monthly print may stop with an error: SWAT revision 692 prints the last block of `output.hru` two characters
-  wider. Not fixed here.
+- Withdrawn: monthly `read_hru` has no defect; see the correction in the log.
 - The test with the 10 s limit in `tests/test_scenarios.py`.
