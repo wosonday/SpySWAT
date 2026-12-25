@@ -52,3 +52,10 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
   years; comma-separated codes were answered in round 1 of `clean-1-readers`.
 - Harness tests at 715f598: 188 passed. With the 684 product tests: 872 passed, 5 skipped, 0 failed.
 - Files changed: both READMEs, the brief (review files). Long-term finding: none
+
+## 2026-12-25 07:30 · Claude Code (Opus 5.6) · review round 4 (Copilot CLI)
+- Rounds 1 and 3 had failed, so the coordinator decided: one confirming round with the evidence of the last entry.
+- Copilot `mai-code-2-flash` at b7c8d34, both branches: PASS, no Blocker. Rounds 1 and 2 were `agy`.
+- Minor, a monthly file with a single unit could be refused: checked, not so. The first number repeats in the next row, the block
+  size is 1, and two years give the 24 months. A test of this case is a candidate for later.
+- Long-term finding: give a reviewer the diff in parts below about 30 KB; round 3 could not read one file of 79 KB.
