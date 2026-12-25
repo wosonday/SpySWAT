@@ -383,6 +383,15 @@ def test_step_m_period_may_end_mid_the_last_simulated_month():
     assert row["nse"] == pytest.approx(1.0)
 
 
+@pytest.mark.parametrize("freq", ["MS", None])
+def test_period_of_a_monthly_simulation_may_end_on_the_last_day(freq):
+    sim = monthly("2000-01-01", range(1, 13))
+    table = evaluate(sim, sim, {"valid": ("2000-07-01", "2000-12-31")}, freq=freq).table
+    assert table["n"].tolist() == [6]
+    with pytest.raises(ValueError, match="after the simulation end 2000-12-31"):
+        evaluate(sim, sim, {"valid": ("2000-07-01", "2001-01-01")}, freq=freq)
+
+
 @pytest.mark.parametrize("bound", [None, pd.NaT])
 def test_period_bound_that_is_not_a_date_raises(pair, bound):
     sim, obs = pair

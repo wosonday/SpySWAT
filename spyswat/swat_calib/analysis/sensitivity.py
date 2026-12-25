@@ -131,6 +131,7 @@ class SWATSensitivity:
         observed, outputs, seq_site = _resolve_sens_observed(
             observed, observed_series, reach_id, output_variable, outputs
         )
+        param_ranges, methods, subbasins = self._manager._parse_spec(param_ranges)
         if baseline_params is None:
             baseline_params = {
                 name: (vmin + vmax) / 2
@@ -142,8 +143,8 @@ class SWATSensitivity:
         for param_name in param_ranges:
             vmin, vmax = param_ranges[param_name]
             for value in np.linspace(vmin, vmax, n_steps):
-                params = {k: [(v, 'v')] for k, v in baseline_params.items()}
-                params[param_name] = [(float(value), 'v')]
+                params = self._manager._format_params(
+                    {**baseline_params, param_name: value}, methods, subbasins)
                 all_configs.append((param_name, float(value), params))
 
         logger.info(
@@ -251,10 +252,15 @@ class SWATSensitivity:
         """
         Morris sensitivity analysis (Elementary Effects).
         Các trajectory được đánh giá song song qua run_batch.
+
+        An elementary effect is the change of the score divided by the change of the
+        parameter as a share of its range, so ``mu``, ``mu_star`` and ``sigma`` do not
+        depend on the units of the parameters.
         """
         observed, outputs, seq_site = _resolve_sens_observed(
             observed, observed_series, reach_id, output_variable, outputs
         )
+        param_ranges, methods, subbasins = self._manager._parse_spec(param_ranges)
         param_names = list(param_ranges.keys())
         trajectories = self._generate_morris_trajectories(
             param_ranges, n_trajectories, n_levels, seed=seed
@@ -266,7 +272,7 @@ class SWATSensitivity:
 
         for t_idx, trajectory in enumerate(trajectories):
             for s_idx, step_params in enumerate(trajectory):
-                param_set = {k: [(float(v), 'v')] for k, v in step_params.items()}
+                param_set = self._manager._format_params(step_params, methods, subbasins)
                 all_steps.append(param_set)
                 step_index.append((t_idx, s_idx))
 
@@ -324,10 +330,10 @@ class SWATSensitivity:
             for s in range(1, len(metrics)):
                 changed = self._find_changed_param(params_list[s-1], params_list[s])
                 if changed and not np.isnan(metrics[s]) and not np.isnan(metrics[s-1]):
-                    delta_p = params_list[s][changed] - params_list[s-1][changed]
-                    if delta_p != 0:
-                        ee = (metrics[s] - metrics[s-1]) / delta_p
-                        elementary_effects[changed].append(ee)
+                    # As a share of the range: the effect does not depend on the units.
+                    low, high = param_ranges[changed]
+                    delta_p = (params_list[s][changed] - params_list[s-1][changed]) / (high - low)
+                    elementary_effects[changed].append((metrics[s] - metrics[s-1]) / delta_p)
 
         morris_indices = []
         for name in param_names:
@@ -358,7 +364,8 @@ class SWATSensitivity:
         rng = np.random.default_rng(seed)
 
         for _ in range(n_trajectories):
-            base = rng.choice(n_levels, n_params) / (n_levels - 1)
+            # Lower half of the levels, so that base + delta stays within 0 to 1.
+            base = rng.choice(n_levels // 2, n_params) / (n_levels - 1)
             param_order = rng.permutation(param_names)
             trajectory = []
             current = base.copy()
@@ -373,7 +380,7 @@ class SWATSensitivity:
 
             for param_name in param_order:
                 idx = param_names.index(param_name)
-                current[idx] = np.clip(current[idx] + delta, 0, 1)
+                current[idx] += delta
                 params = {
                     pname: float(param_ranges[pname][0] + current[i] * (
                         param_ranges[pname][1] - param_ranges[pname][0]
@@ -402,11 +409,11 @@ class SWATSensitivity:
             'bounds':   [list(v) for v in param_ranges.values()],
         }
 
-    def _X_to_param_sets(self, X: 'np.ndarray', param_names: list) -> list:
+    def _X_to_param_sets(self, X: 'np.ndarray', param_names: list, methods: dict, subbasins: dict) -> list:
         """Chuyển ma trận mẫu SALib (n_runs × n_params) sang List[dict] cho run_batch."""
         return [
-            {name: [(float(X[i, j]), 'v')] for j, name in enumerate(param_names)}
-            for i in range(len(X))
+            self._manager._format_params(dict(zip(param_names, row, strict=True)), methods, subbasins)
+            for row in X
         ]
 
     # ==================== Morris (SALib) ====================
@@ -432,6 +439,7 @@ class SWATSensitivity:
             valid_period=None,
             step=None,
             agg=None,
+            seed: Optional[int] = None,
     ) -> 'pd.DataFrame':
         """
         Morris Elementary Effects sensitivity analysis qua SALib.
@@ -444,7 +452,7 @@ class SWATSensitivity:
         với k = số tham số.
 
         Args:
-            param_ranges:         {param: (min, max)}
+            param_ranges:         {param: (min, max)} hoặc ((min, max), method, subbasins)
             observed_series:      Chuỗi quan trắc (DatetimeIndex)
             n_trajectories:       Số trajectory r (khuyến nghị 10–50)
             num_levels:           Số level p (thường 4)
@@ -455,6 +463,7 @@ class SWATSensitivity:
             output_variable:      Biến output SWAT
             reach_id:             ID reach
             metric:               Metric đánh giá
+            seed:                 Same seed, same samples and same confidence intervals
 
         Returns:
             DataFrame: param | mu | mu_star | sigma | ci_95
@@ -475,6 +484,7 @@ class SWATSensitivity:
                 "SALib is not installed. Run: pip install SALib"
             )
 
+        param_ranges, methods, subbasins = self._manager._parse_spec(param_ranges)
         problem = self._build_problem(param_ranges)
         param_names = problem['names']
         k = problem['num_vars']
@@ -485,6 +495,7 @@ class SWATSensitivity:
             N=n_trajectories,
             num_levels=num_levels,
             optimal_trajectories=optimal_trajectories,
+            seed=seed,
         )
         n_runs = len(X)
         logger.info(
@@ -494,7 +505,7 @@ class SWATSensitivity:
 
         # --- Chạy song song qua run_batch ---
         self._manager.setup_parallel(overwrite=False)
-        param_sets = self._X_to_param_sets(X, param_names)
+        param_sets = self._X_to_param_sets(X, param_names, methods, subbasins)
         Y = self._batch_scores(
             param_sets, observed, metric, outputs, weights=weights,
             metrics=metrics, calib_period=calib_period, valid_period=valid_period,
@@ -530,6 +541,7 @@ class SWATSensitivity:
             num_levels=num_levels,
             print_to_console=False,
             num_resamples=num_resamples,
+            seed=seed,
         )
 
         results = pd.DataFrame({
@@ -568,6 +580,7 @@ class SWATSensitivity:
             valid_period=None,
             step=None,
             agg=None,
+            seed: Optional[int] = None,
     ) -> 'pd.DataFrame':
         """
         Sobol variance-based sensitivity analysis qua SALib.
@@ -579,7 +592,7 @@ class SWATSensitivity:
         khi cần chỉ số S1 (first-order) và ST (total-order).
 
         Args:
-            param_ranges:        {param: (min, max)}
+            param_ranges:        {param: (min, max)} hoặc ((min, max), method, subbasins)
             observed_series:     Chuỗi quan trắc (DatetimeIndex)
             N:                   Base sample size (khuyến nghị 512–2048)
             calc_second_order:   Tính S2 (tương tác cặp) — tăng chi phí 2×
@@ -588,6 +601,7 @@ class SWATSensitivity:
             output_variable:     Biến output SWAT
             reach_id:            ID reach
             metric:              Metric đánh giá
+            seed:                Same seed, same samples and same confidence intervals
 
         Returns:
             DataFrame: param | S1 | S1_conf | ST | ST_conf | interaction
@@ -601,22 +615,20 @@ class SWATSensitivity:
                 "keyed (variable, reach)."
             )
         try:  # boundary: process
-            try:  # boundary: process
-                from SALib.sample import sobol as saltelli  # SALib >= 1.4
-            except ImportError:
-                from SALib.sample import saltelli         # SALib < 1.4
+            from SALib.sample import sobol as sobol_sample
             from SALib.analyze import sobol as sobol_analyze
         except ImportError:
             raise ImportError(
-                "SALib is not installed. Run: pip install SALib"
+                "SALib is missing or too old for sobol_method. Run: pip install -U SALib"
             )
 
+        param_ranges, methods, subbasins = self._manager._parse_spec(param_ranges)
         problem = self._build_problem(param_ranges)
         param_names = problem['names']
         k = problem['num_vars']
 
         # --- Sinh ma trận Saltelli ---
-        X = saltelli.sample(problem, N=N, calc_second_order=calc_second_order)
+        X = sobol_sample.sample(problem, N=N, calc_second_order=calc_second_order, seed=seed)
         n_runs = len(X)
         logger.info(
             f"Sobol (SALib): N={N}, k={k} → {n_runs} runs, "
@@ -625,7 +637,7 @@ class SWATSensitivity:
 
         # --- Chạy song song qua run_batch ---
         self._manager.setup_parallel(overwrite=False)
-        param_sets = self._X_to_param_sets(X, param_names)
+        param_sets = self._X_to_param_sets(X, param_names, methods, subbasins)
         Y = self._batch_scores(
             param_sets, observed, metric, outputs, weights=weights,
             metrics=metrics, calib_period=calib_period, valid_period=valid_period,
@@ -648,6 +660,8 @@ class SWATSensitivity:
             conf_level=conf_level,
             num_resamples=num_resamples,
             print_to_console=False,
+            # SALib reads the seed 0 as "no seed"; a generator is taken as it is.
+            seed=None if seed is None else np.random.default_rng(seed),
         )
 
         results = pd.DataFrame({

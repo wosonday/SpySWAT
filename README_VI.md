@@ -729,6 +729,10 @@ morris = project.sensitivity(
 print(morris["morris_indices"])
 ```
 
+`mu`, `mu_star` và `sigma` cho biết điểm số thay đổi bao nhiêu trên cả khoảng giá trị của một tham số, nên so sánh được các tham số khác đơn vị. Đến bản 0.3.2, chúng còn phụ thuộc đơn vị: hãy chạy lại các bảng xếp hạng đã làm bằng `method="morris"`.
+
+Mọi phương pháp độ nhạy nhận cùng `param_ranges` như `calibration`, kèm phương thức và tiểu lưu vực: `"CN2.mgt": ((-0.2, 0.2), "r", [1, 2])`. `seed` cho lại đúng bộ mẫu của `morris`, `morris_salib` và `sobol`, cùng khoảng tin cậy của hai phương pháp sau.
+
 Quỹ đạo nào có lần chạy lỗi sẽ bị loại khỏi chỉ số Morris. `sens = SWATSensitivity(project); sens.sobol_method(...)` (hoặc `project.sensitivity(..., method="sobol")`) báo `RuntimeError` nếu có lần chạy lỗi, vì chỉ số Sobol cần đủ mẫu; lô chạy tốn kém không bị mất: `sens.last_samples` và `sens.last_scores` (NaN = lỗi) vẫn giữ lại. `morris_salib` và `sobol_method` cần `pip install SALib`.
 
 ---
@@ -808,6 +812,13 @@ sub = project.Output.read_sub(columns=["SUB", "MON", "PRECIP", "SURQ"])
 
 # output.sed
 sed = project.Output.read_sed()
+```
+
+Các dòng đọc được không có ngày. Với một đoạn sông, hãy gắn ngày trước khi gọi `project.evaluate`:
+
+```python
+flow = project.Output.read_rch(columns="FLOW_OUTcms", reach_id=1)["FLOW_OUTcms"]
+flow.index = project.get_date_range(project.FileCIO.get_iprint())
 ```
 
 Biến phổ biến trong output.rch:

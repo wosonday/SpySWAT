@@ -119,9 +119,12 @@ def evaluate(
     print_step = _normalise_freq(freq) if freq is not None else _infer_freq(sim_sites)
 
     obs_sites = _prepare_observations(obs_sites, print_step, step)
-    # Last real simulated day, before any monthly aggregation moves it back to
-    # the first of the month: a period may still end on that day.
+    # Last real simulated day: a period may end on it. Printed and aggregated months
+    # carry the date of their first day, so take it before the aggregation, and the
+    # end of the month when SWAT printed months.
     raw_max = max(s.index.max() for s in sim_sites.values())
+    if print_step == "MS":
+        raw_max += pd.offsets.MonthEnd(0)
     if step == "M" and print_step == "D":
         sim_sites = {
             key: _aggregate_to_months(series, _aggregation_method(key[0], agg))
@@ -428,7 +431,4 @@ def _metric_value(analysis: SWATAnalysis, name: str,
         return float("nan")
     func = getattr(analysis, _METRIC_METHODS[name])
     with np.errstate(all="ignore"):
-        try:
-            return float(func(obs, sim))
-        except (ValueError, ZeroDivisionError):
-            return float("nan")
+        return float(func(obs, sim))

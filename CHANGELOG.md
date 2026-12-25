@@ -17,10 +17,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `project.calibration(..., resume=True)` raises `ValueError` when an input file in TxtInOut changed since the
   session was written; use a new session name. A session of 0.3.2 still resumes, with a warning.
 - Backup, restore and copies to worker folders keep the modification time of the input files.
+- `mu`, `mu_star` and `sigma` of `sensitivity(method="morris")` now describe the whole range of each parameter and
+  cannot be compared with older results.
+- `sobol_method` needs a SALib that has `SALib.sample.sobol`; the fallback for older versions is gone.
 - Repository only, not part of the package: team workflow harness synced to v4.2 (`harn-5`).
+
+### Added
+
+- `seed` for `morris_salib` and `sobol_method`. It repeats the samples and the confidence intervals.
+- All sensitivity methods take `((low, high), method, subbasins)`, the ranges of `calibration`.
 
 ### Fixed
 
+- The Morris ranking of `sensitivity(method="morris")` depended on the units: parameters with a wide range, such as
+  `CN2` or `GW_DELAY`, were ranked too low, and some runs changed nothing. Repeat rankings made with this method;
+  `morris_salib`, `sobol`, `oat` and the regression were not affected.
+- A period may end on the last simulated day of a monthly simulation, for example `2012-12-31`.
+- `docs/sample_run_single.py` runs to its end; its series had no dates.
+- Parallel runs write to the log file that the main process opened. They stopped with `FileNotFoundError` after
+  `os.chdir` or with another `log_dir`.
 - `read_sub("AREAkm2")` lost the decimal point: 12.345 km² came back as 1,234,500.
 - `read_hru()` can return the land use (`LULC`, as text) and all columns; both raised an error.
 - `read_sed()` reads `output.sed` of SWAT revision 695, whose reach number is six characters wide.

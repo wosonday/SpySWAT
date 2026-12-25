@@ -101,6 +101,76 @@ class TestOAT:
 
 # ── Morris (built-in) ────────────────────────────────────────────────────────
 
+def product_fn(param_sets, *args, **kwargs):
+    """run_batch mock with an interaction, so that every effect and interval depends on the sample."""
+    return pd.DataFrame({"nse": [ps["B.gw"][0][0] * (1 + ps["A.mgt"][0][0]) for ps in param_sets]})
+
+
+@pytest.mark.parametrize("scale", [1.0, 100.0])
+def test_morris_ranking_does_not_depend_on_units(obs, scale):
+    s = make_sens()
+    s._manager.run_batch = lambda param_sets, *args, **kwargs: pd.DataFrame(
+        {"nse": [10 * ps["A.mgt"][0][0] / scale + ps["B.gw"][0][0] for ps in param_sets]})
+    r = s.morris_method({"A.mgt": (0.0, scale), "B.gw": (0.0, 1.0)}, observed=obs, n_trajectories=5, seed=0)
+    mu_star = r["morris_indices"].set_index("parameter")["mu_star"]
+    assert mu_star.to_dict() == pytest.approx({"A.mgt": 10.0, "B.gw": 1.0})
+    assert {name: len(effects) for name, effects in r["elementary_effects"].items()} == {"A.mgt": 5, "B.gw": 5}
+
+
+ALL_METHODS = [
+    ("one_at_a_time", {"n_steps": 2}),
+    ("morris_method", {"n_trajectories": 2, "seed": 0}),
+    ("morris_salib", {"n_trajectories": 4, "num_resamples": 10}),
+    ("sobol_method", {"N": 4, "num_resamples": 10}),
+]
+
+
+def run_method(obs, method, ranges, options):
+    """Call one sensitivity method; return the parameter sets it ran."""
+    if method in ("morris_salib", "sobol_method"):
+        pytest.importorskip("SALib")
+    s, seen = make_sens(), []
+
+    def run_batch(param_sets, *args, **kwargs):
+        seen.extend(param_sets)
+        return product_fn(param_sets)
+    s._manager.run_batch = run_batch
+    getattr(s, method)(ranges, observed=obs, **options)
+    assert seen
+    return seen
+
+
+@pytest.mark.parametrize("method, options", ALL_METHODS)
+def test_method_and_subbasins_reach_the_run(obs, method, options):
+    seen = run_method(obs, method, {"A.mgt": ((-0.2, 0.2), "r", [1, 2]), "B.gw": (0.0, 1.0)}, options)
+    assert all(ps["A.mgt"][0][1:] == ("r", [1, 2]) and ps["B.gw"][0][1] == "v" for ps in seen)
+    assert all(-0.2 <= ps["A.mgt"][0][0] <= 0.2 for ps in seen)
+
+
+@pytest.mark.parametrize("number", [np.int64, np.float32])
+@pytest.mark.parametrize("method, options", ALL_METHODS)
+def test_ranges_may_hold_numpy_numbers(obs, method, options, number):
+    seen = run_method(obs, method, {"A.mgt": (number(0), number(1)), "B.gw": (0, 1)}, options)
+    assert all(0 <= ps["A.mgt"][0][0] <= 1 for ps in seen)
+
+
+@pytest.mark.parametrize("method, options", ALL_METHODS[2:])
+def test_salib_methods_repeat_a_result_with_the_same_seed(obs, method, options):
+    pytest.importorskip("SALib")
+
+    def run(seed):
+        s = make_sens()
+        s._manager.run_batch = product_fn
+        result = getattr(s, method)(RANGES, observed=obs, seed=seed, **options)
+        return s.last_samples, result
+    for seed in (0, 3):
+        samples, result = run(seed)
+        again, result_again = run(seed)
+        assert np.array_equal(samples, again)
+        pd.testing.assert_frame_equal(result, result_again)      # confidence intervals included
+    assert not np.array_equal(samples, run(4)[0])
+
+
 class TestMorrisBuiltin:
     def test_drops_trajectory_with_failure(self, obs, caplog):
         s = make_sens()
