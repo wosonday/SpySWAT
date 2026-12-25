@@ -29,3 +29,12 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - The review calls the boundary marks unlogged: they are in commit 4911be4, as the entry above says. It saw one joint diff.
 - Harness tests on this branch → 188 passed.
 - Long-term finding: none
+
+## 2026-12-25 · Claude Code (Opus 5.6) · review round 2, rework 1
+- `agy` `gemini-4-hydrogen-high` at dfa1428: FAIL, one Blocker that round 1 had missed. With a reversed range, such as
+  `(1.0, 0.0)`, `mu` changed its sign without a message; `mu_star` and the ranking were right. The old code had the right sign.
+- Fixed: the step is divided by the width of the range, `abs(high - low)`. New test
+  `test_morris_effect_keeps_its_sign_when_the_range_is_reversed`: failed before (-1.0), passes now.
+- Minor, done: the test without observations also checks the bounds. The other Minor findings repeat round 1.
+- Checks: `tests/test_sensitivity.py` → 34 passed; the known function gives the same numbers as before.
+- Long-term finding: a new divisor needs a test of its sign, not only of its size.

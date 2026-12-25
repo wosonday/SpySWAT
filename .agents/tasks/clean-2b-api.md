@@ -11,7 +11,7 @@ work_type: bugfix
 ponytail: full
 skills: tdd
 skill_refs: skill://tdd/SKILL.md
-files_allowed: spyswat/swat_calib/analysis/sensitivity.py, spyswat/swat_calib/analysis/evaluate.py, spyswat/swat_calib/calibration/param_spec.py, spyswat/logger.py, docs/sample_run_single.py, tests/test_sensitivity.py, tests/test_evaluate.py, tests/test_samples.py, tests/test_logger.py, README.md, README_VI.md, CHANGELOG.md, .agents/tasks/clean-2b-api.md, .agents/log/clean-2b-api.md, .agents/reviews/clean-2b-api-1.md, .agents/reviews/clean-2b-api-2.md, .agents/reports/clean-2b-api.md
+files_allowed: spyswat/swat_calib/analysis/sensitivity.py, spyswat/swat_calib/analysis/evaluate.py, spyswat/swat_calib/calibration/param_spec.py, spyswat/logger.py, docs/sample_run_single.py, tests/test_sensitivity.py, tests/test_evaluate.py, tests/test_samples.py, tests/test_logger.py, README.md, README_VI.md, CHANGELOG.md, .agents/tasks/clean-2b-api.md, .agents/log/clean-2b-api.md, .agents/reviews/clean-2b-api-1.md, .agents/reviews/clean-2b-api-2.md, .agents/reviews/clean-2b-api-3.md, .agents/reports/clean-2b-api.md
 refs: docs/superpowers/plans/2026-12-24-source-cleanup.md (task 2b), docs/superpowers/specs/2026-12-24-source-audit.md (F12, F13, F15, F16), AGENTS.md (key design rules 2, 3, 8 and 12)
 goal: The Morris ranking does not depend on units, the sensitivity methods take the ranges of calibration and a seed, monthly periods may end on the last simulated day, the sample runs to its end, and parallel runs use the chosen log file.
 out_of_scope: every other finding of the audit, and the parts of plan task 2 (F7) in other files.

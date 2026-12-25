@@ -117,6 +117,13 @@ def test_morris_ranking_does_not_depend_on_units(obs, scale):
     assert {name: len(effects) for name, effects in r["elementary_effects"].items()} == {"A.mgt": 5, "B.gw": 5}
 
 
+def test_morris_effect_keeps_its_sign_when_the_range_is_reversed(obs):
+    s = make_sens()
+    s._manager.run_batch = batch_fn()                         # score = A + 2B
+    r = s.morris_method({"A.mgt": (1.0, 0.0), "B.gw": (0.0, 1.0)}, observed=obs, n_trajectories=5, seed=0)
+    assert r["morris_indices"].set_index("parameter")["mu"].to_dict() == pytest.approx({"A.mgt": 1.0, "B.gw": 2.0})
+
+
 ALL_METHODS = [
     ("one_at_a_time", {"n_steps": 2}),
     ("morris_method", {"n_trajectories": 2, "seed": 0}),
@@ -157,6 +164,7 @@ def test_method_and_subbasins_reach_the_run_without_observations(method, options
     s.project.Output.read_rch.return_value = {"FLOW_OUTcms": pd.Series([1.0, 2.0])}
     getattr(s, method)({"A.mgt": ((-0.2, 0.2), "r", [1, 2]), "B.gw": (0.0, 1.0)}, **options)
     written = [call.args[0] for call in s.project.HRU.update_params.call_args_list]
+    assert all(-0.2 <= ps["A.mgt"][0][0] <= 0.2 for ps in written)
     assert written and all(ps["A.mgt"][0][1:] == ("r", [1, 2]) and ps["B.gw"][0][1] == "v" for ps in written)
 
 

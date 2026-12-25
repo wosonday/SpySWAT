@@ -332,7 +332,7 @@ class SWATSensitivity:
                 if changed and not np.isnan(metrics[s]) and not np.isnan(metrics[s-1]):
                     # As a share of the range: the effect does not depend on the units.
                     low, high = param_ranges[changed]
-                    delta_p = (params_list[s][changed] - params_list[s-1][changed]) / (high - low)
+                    delta_p = (params_list[s][changed] - params_list[s-1][changed]) / abs(high - low)
                     elementary_effects[changed].append((metrics[s] - metrics[s-1]) / delta_p)
 
         morris_indices = []
