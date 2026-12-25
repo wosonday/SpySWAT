@@ -1,4 +1,5 @@
 """Tests for scenarios/signature.py::txinout_fingerprint and the resume check that uses it."""
+import hashlib
 import json
 import logging
 import os
@@ -59,6 +60,40 @@ def test_fingerprint_ignores_swat_outputs_and_manifest(tmp_path):
                        ("watout.dat", "dat\n"), (".spyswat_manifest.json", "{}")):
         (d / name).write_text(text)
     assert txinout_fingerprint(d) == before
+
+
+def test_fingerprint_ignores_every_file_that_swat_writes(tmp_path):
+    from spyswat.swat_calib.scenarios.signature import txinout_fingerprint
+
+    d = _make_inputs(tmp_path)
+    before = txinout_fingerprint(d)
+    for name in ("output2.std", "outputb.hru", "input.std", "fin.fin", "chan.deg", "swat.qst", "hyd.out", "hourq.out",
+                 "septic.out", "bmp-ri.out", "bmp-sedfil.out", "ebandtemp.out", "monsoon_plt.out", "weather_day.out",
+                 "cswat_daily.txt", "cswat_profile.txt", "rch.dat", "hru.dat", "sub.dat", "rsv.dat", "sw_data.out",
+                 "sw_output.dat", "fig_viewer.html"):
+        (d / name).write_text("written by swat.exe or project.fig_viewer()\n")
+        assert txinout_fingerprint(d) == before, name
+
+
+def test_batch_of_0_3_2_resumes_beside_files_that_swat_writes(env, tmp_path):
+    base = env[1]
+    (base / "input.std").write_text("SWAT ran here before\n")
+    batch = ScenarioBatch(make_project(env), tmp_path / "res")
+    run = lambda: batch.run([Scenario("base")], PARAMS[:1], outputs=OUTS, runner=fake_runner).results[0].status
+    assert run() == "ok"
+
+    sig_path = tmp_path / "res" / ".signature.json"
+    sig = json.loads(sig_path.read_text(encoding="utf-8"))
+    rows = sorted((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in base.iterdir()
+                  if p.is_file() and not p.name.startswith("output.") and p.name != "watout.dat")
+    sig["scenario_inputs"]["base"] = hashlib.sha1(json.dumps(rows).encode()).hexdigest()    # 0.3.2 counted input.std
+    sig_path.write_text(json.dumps(sig), encoding="utf-8")
+    assert run() == "skipped"
+    (base / "input.std").write_text("SWAT ran again\n")
+    assert run() == "skipped"
+    (base / "pcp1.pcp").write_text("12.5\n")
+    with pytest.raises(ValueError, match="scenario 'base' inputs changed"):
+        run()
 
 
 def test_fingerprint_of_a_missing_directory_is_a_stable_sentinel(tmp_path):

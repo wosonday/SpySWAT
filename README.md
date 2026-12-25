@@ -222,7 +222,9 @@ Every evaluation runs the whole `file.cio` simulation period once; `calib_period
 > execute. The configuration must match the stored session: the same `param_ranges`
 > (keys, order and bounds), `observed`, `metric`/`metrics`, algorithm options and
 > `seed` (pass `seed=None` to reuse the stored seed); otherwise a `ValueError` is
-> raised and the session is left untouched. A missing session raises
+> raised and the session is left untouched. The input files in `TxtInOut` must be
+> unchanged too: after any edit, also after writing the best parameters into the
+> model, use a new session name. A missing session raises
 > `FileNotFoundError`; `resume=False` on an existing session raises
 > `FileExistsError`.
 
@@ -921,6 +923,7 @@ print(scores)   # DataFrame (one row per parameter set; `score` column) (NaN for
 Guarantees of every parallel run:
 
 - **Baseline first:** each worker restores its input files from your TxtInOut before applying parameters, so relative (`r`) and additive (`a`) changes never compound across batches. Your TxtInOut is never modified.
+- **Reused folders stay current:** `setup_parallel()` without `overwrite=True` copies the input files that changed in your TxtInOut and removes those that are gone. A file counts as unchanged when its size and its modification time are the same; if you replaced a file and kept both, use `overwrite=True` and a new session name. Do not keep files of your own in the worker folders `TxInOut1..N`.
 - **Failure isolation:** a crashed, timed-out or stale run is reported as failed (`WorkerResult(ok=False, error=...)`) and scored NaN; old output is never read as if it were new.
 - **Clean shutdown:** Ctrl+C kills the SWAT child processes (`taskkill /T` on Windows).
 

@@ -20,6 +20,7 @@ from spyswat.logger import Logger
 from spyswat.swat_calib.calibration import calib_manager as cm
 from spyswat.swat_calib.calibration.session_store import SessionStore
 from spyswat.swat_calib.core.workingFolder_manager import WorkerResult
+from spyswat.swat_calib.scenarios.signature import txinout_fingerprint
 
 from test_working_folder import build_param_file, build_txinout, read_cn2
 
@@ -118,6 +119,41 @@ def _runs_without_time(res):
 
 def _committed_count(proj, name):
     return len(SessionStore.open(proj.working_folder / "calibration_results" / name).runs())
+
+
+def test_resume_refuses_changed_inputs(proj):
+    _install(proj)
+    options = dict(algorithm="glue", n_samples=3, seed=1, session="s", sensitivity=False)
+    proj.calibration(PARAM_RANGES, _obs(), CALIB, resume=False, **options)
+    (Path(proj.txinout.directory) / "input.std").write_text("written by swat.exe\n")
+    proj.calibration(PARAM_RANGES, _obs(), CALIB, **options)
+    (Path(proj.txinout.directory) / "pcp1.pcp").write_text("new rain\n")
+    session = proj.working_folder / "calibration_results" / "s"
+    before = {p: p.read_bytes() for p in session.rglob("*") if p.is_file()}
+    with pytest.raises(ValueError, match="TxtInOut changed since session s was written"):
+        proj.calibration(PARAM_RANGES, _obs(), CALIB, **options)
+    assert before and {p: p.read_bytes() for p in session.rglob("*") if p.is_file()} == before
+
+
+def test_resume_accepts_a_session_without_inputs(proj, caplog):
+    _install(proj)
+    options = dict(algorithm="glue", n_samples=3, seed=1, session="s", sensitivity=False)
+    first = proj.calibration(PARAM_RANGES, _obs(), CALIB, resume=False, **options)
+    path = first.session_dir / "session.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    del meta["signature"]["txinout_inputs"]      # as written by 0.3.2
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with caplog.at_level("WARNING"):
+        again = proj.calibration(PARAM_RANGES, _obs(), CALIB, **options)
+    assert len(again.runs) == 3
+    assert "cannot verify" in caplog.text
+
+
+def test_sequential_runs_leave_the_inputs_unchanged(proj):
+    _install(proj)
+    before = txinout_fingerprint(proj.txinout.directory)
+    proj.calibration(PARAM_RANGES, _obs(), CALIB, algorithm="dds", n_iterations=3, seed=1, sensitivity=False)
+    assert txinout_fingerprint(proj.txinout.directory) == before
 
 
 # ── reference == interrupted + resumed (per algorithm) ──────────────────────

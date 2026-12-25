@@ -51,7 +51,7 @@ _ALL_UNUSABLE_MSG = (
 def _replace_retry(src: str, dst: str, retries: int = 5) -> None:
     """os.replace that retries on PermissionError (target locked by another program)."""
     for attempt in range(retries):
-        try:
+        try:  # boundary: process
             os.replace(src, dst)
             return
         except PermissionError:
@@ -130,7 +130,7 @@ def _extract_dispatch(worker_dir: str, jobs: Dict[str, str], outputs: Dict[str, 
     if cleanup_outputs:
         for p in Path(worker_dir).iterdir():
             if p.is_file() and (p.name.startswith("output.") or p.name == "watout.dat"):
-                try:
+                try:  # boundary: process
                     p.unlink(missing_ok=True)
                 except OSError as exc:
                     msg = f"could not remove {p}: {exc}"
@@ -167,7 +167,7 @@ def _seed_and_run(slot_dir: str, base_dir: str, reseed: bool, swat_exe: str,
                     _SLOT_LOCKED_PREFIX + f"{sdir} could not be removed "
                     "(a swat.exe is probably still running in it)",
                     time.perf_counter() - t0, slot_dir, None)
-        try:
+        try:  # boundary: orchestration
             shutil.copytree(src=base_dir, dst=sdir, ignore=_OUTPUT_IGNORE)
         except BaseException as exc:  # noqa: BLE001 - classified by the parent
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
@@ -260,7 +260,7 @@ def _param_sig(p: ParamSet) -> str:
 def _read_csv_or_empty(path: Path, cols: List[str]) -> pd.DataFrame:
     if not path.is_file():
         return pd.DataFrame(columns=cols)
-    try:
+    try:  # boundary: io
         df = pd.read_csv(path, dtype={"error": object, "series_file": object})
     except Exception:  # noqa: BLE001 - unreadable bookkeeping file: start over
         logger.warning("Cannot read %s; ignoring it", path)
@@ -329,7 +329,7 @@ class ScenarioBatch:
                 freqs[s.name] = FileCIO(TxInOut(s.txinout_dir or default_base)).get_iprint()
         for s_name, freq in freqs.items():
             for key, ser in observed.items():
-                try:
+                try:  # boundary: orchestration
                     check_observation_step(ser.index, freq)
                 except ValueError as exc:
                     raise ValueError(f"observed {tuple(key)!r} vs scenario {s_name!r} "
@@ -454,24 +454,26 @@ class ScenarioBatch:
         rows = {r["job_id"]: r for r in summary.to_dict("records")}
 
         sig_path = res_dir / SIGNATURE_FILE
+        bases = {j.scenario.name: j.scenario.txinout_dir or base_default for j in jobs}
         new_sig = {
             "outputs": {v: r for v, r in outs.items()},
             "metrics": list(metrics),
             "observed": {f"{k[0]}@{int(k[1])}": _series_hash(ser)
                          for k, ser in (observed or {}).items()},
             "scenarios": {j.scenario.name: _scenario_sig(j.scenario) for j in jobs},
-            "scenario_inputs": {name: txinout_fingerprint(directory)
-                                for name, directory in
-                                {j.scenario.name: j.scenario.txinout_dir or base_default
-                                 for j in jobs}.items()},
+            "scenario_inputs": {name: txinout_fingerprint(directory) for name, directory in bases.items()},
             "param_sets": {j.param_set.name: _param_sig(j.param_set) for j in jobs},
         }
         old_sig = None
         if sig_path.is_file():
-            try:
+            try:  # boundary: io
                 old_sig = json.loads(sig_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 old_sig = None
+        stored_inputs = (old_sig or {}).get("scenario_inputs", {})
+        for name in bases.keys() & stored_inputs.keys():     # up to 0.3.2 input.std, hyd.out... counted as inputs
+            if stored_inputs[name] == txinout_fingerprint(bases[name], _OUTPUT_IGNORE):
+                stored_inputs[name] = new_sig["scenario_inputs"][name]
         diff = self._signature_diff(old_sig, new_sig) if old_sig is not None else []
         if resume and diff:
             raise ValueError(
@@ -511,7 +513,7 @@ class ScenarioBatch:
             if final:
                 stamp = time.strftime("%Y%m%d_%H%M%S")
                 for df, path in ((metrics_df, metrics_path), (summary_df, summary_path)):
-                    try:
+                    try:  # boundary: io
                         _atomic_csv(df, path)
                     except OSError as exc:
                         alt = path.with_name(f"{path.stem}_{stamp}{path.suffix}")
@@ -523,7 +525,7 @@ class ScenarioBatch:
                         warns.append(msg)
                 dirty["pending"] = False
                 return
-            try:
+            try:  # boundary: io
                 _atomic_csv(metrics_df, metrics_path)
                 _atomic_csv(summary_df, summary_path)
                 dirty["pending"] = False
@@ -601,7 +603,7 @@ class ScenarioBatch:
             rr = RunResult(j.job_id, j.scenario.name, j.param_set.name, "failed",
                            msg, float(duration_s), 0, None, j.scenario.evaluate, None)
             metrics_df = metrics_df[metrics_df["job_id"] != j.job_id]
-            try:
+            try:  # boundary: process
                 sf.unlink()
             except OSError:
                 pass
@@ -638,7 +640,7 @@ class ScenarioBatch:
                     base = base_of(j)
                     slot_dir = str(work_dir / f"TxInOut{slot_idx + 1}")
                     wd = j.scenario.weather_dir
-                    try:
+                    try:  # boundary: io
                         overlay = ({f.name: str(f) for f in sorted(Path(wd).iterdir())
                                     if f.is_file()} if wd else None)
                     except OSError as exc:
@@ -691,7 +693,7 @@ class ScenarioBatch:
                 _record_failure(j, msg, w.duration_s if w else 0.0)
                 return 1
 
-            try:
+            try:  # boundary: orchestration
                 for slot_idx in range(n_parallel):
                     _dispatch(slot_idx)
 
@@ -707,7 +709,7 @@ class ScenarioBatch:
                     freed_slots = []
                     for fut in done_futures:
                         slot_idx, j = futures.pop(fut)
-                        try:
+                        try:  # boundary: orchestration
                             w = fut.result()
                         except BrokenProcessPool as exc:
                             broken_err = f"{type(exc).__name__}: {exc}"
@@ -727,7 +729,7 @@ class ScenarioBatch:
                                       f"re-run with resume=True")
                         for fut in list(futures):
                             slot_idx, j = futures.pop(fut)
-                            try:
+                            try:  # boundary: orchestration
                                 w = fut.result()
                             except BrokenProcessPool:
                                 _record_failure(j, broken_err)
@@ -749,7 +751,7 @@ class ScenarioBatch:
                         last_save = time.perf_counter()
             except BaseException as orig_exc:
                 executor.shutdown(wait=False, cancel_futures=True)
-                try:
+                try:  # boundary: orchestration
                     save(final=True)
                 except Exception as save_exc:  # noqa: BLE001 - preserve original exception
                     logger.warning("[Scenarios] could not save partial results during %s: %s",
