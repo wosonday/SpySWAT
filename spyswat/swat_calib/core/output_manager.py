@@ -38,9 +38,22 @@ class OutputFileManager:
 
     def _file_freq(self) -> str:
         """Print frequency of the simulation ('D', 'MS', 'YS'), read fresh from file.cio."""
+        return self._cio().get_iprint()
+
+    def _cio(self):
         # FileCIO caches the file lines at init, so build a new one on every call.
         from ..io.file_cio import FileCIO
-        return FileCIO(self.txinout).get_iprint()
+        return FileCIO(self.txinout)
+
+    def _check_all_printed(self, file_type: str) -> None:
+        """Refuse an output file that holds only the variables selected in file.cio."""
+        cio = self._cio()
+        codes = cio.get_printed_variables(file_type)
+        if codes:
+            raise ValueError(
+                f"output{file_type} holds only the variables selected on line "
+                f"{cio._PRINTED_LINES[file_type] + 1} of file.cio (codes {codes}). SpySWAT needs all "
+                f"of them: set every code on that line to 0 and run SWAT again")
 
     def check_complete(self, file_type: str = '.rch', expected_rows: Optional[int] = None) -> int:
         """Raise RuntimeError with a specific reason if the output file is not usable.
@@ -53,29 +66,29 @@ class OutputFileManager:
         return check_output_complete(self.txinout.get_output_file(file_type), skip, expected_rows)
 
     @staticmethod
-    def _split_monthly_rch(df: DataFrame) -> DataFrame:
-        """Keep only the 12 monthly blocks of every year of a monthly (IPRINT=0) output.rch.
+    def _split_monthly(df: DataFrame, unit: str, file: str) -> DataFrame:
+        """Keep only the 12 monthly blocks of every year of a monthly (IPRINT=0) output file.
 
         Layout: per year 12 monthly blocks and one annual block (MON holds the year),
         then one average-annual block (MON holds the number of simulated years, which
         can be <= 12 or > 12, so MON alone cannot identify it). Blocks are located by
-        the repetition of the first reach number.
+        the repetition of the first ``unit`` number (RCH, SUB or HRU).
         """
         n_rows = len(df)
         if n_rows == 0:
-            raise ValueError("Monthly output.rch has no data rows")
-        rch = df['RCH'].to_numpy()
+            raise ValueError(f"Monthly {file} has no data rows")
+        rch = df[unit].to_numpy()
         mon = df['MON'].to_numpy()
         repeats = np.nonzero(rch[1:] == rch[0])[0]
         n = int(repeats[0]) + 1 if repeats.size else n_rows
         if n_rows % n:
             raise ValueError(
-                f"Monthly output.rch: {n_rows} rows cannot be split into blocks of {n} reaches "
-                f"(first reach {int(rch[0])} repeats after {n} rows); the file looks truncated")
+                f"Monthly {file}: {n_rows} rows cannot be split into blocks of {n} {unit} numbers "
+                f"(the first one, {int(rch[0])}, repeats after {n} rows); the file looks truncated")
         n_blocks = n_rows // n
         if n_blocks < 14 or (n_blocks - 1) % 13:
             raise ValueError(
-                f"Monthly output.rch: found {n_blocks} blocks of {n} reaches; expected 13 per "
+                f"Monthly {file}: found {n_blocks} blocks of {n} {unit} numbers; expected 13 per "
                 f"year (12 monthly + 1 annual) plus one trailing average-annual block, i.e. "
                 f"13*years+1 blocks")
         blocks = np.arange(n_rows) // n
@@ -87,21 +100,21 @@ class OutputFileManager:
             sl = slice(b * n, (b + 1) * n)
             if not np.array_equal(rch[sl], rch[:n]):
                 raise ValueError(
-                    f"Monthly output.rch: block {b} does not list the same reaches as block 0")
+                    f"Monthly {file}: block {b} does not list the same {unit} numbers as block 0")
             vals = np.unique(mon[sl])
             if vals.size != 1:
                 raise ValueError(
-                    f"Monthly output.rch: block {b} holds several MON values {vals[:5].tolist()}")
+                    f"Monthly {file}: block {b} holds several MON values {vals[:5].tolist()}")
             if b == last:
                 continue  # average-annual block: single value, any magnitude
             if pos[b * n] < 12:
                 if vals[0] != pos[b * n] + 1:
                     raise ValueError(
-                        f"Monthly output.rch: block {b} should be month {int(pos[b * n]) + 1} "
+                        f"Monthly {file}: block {b} should be month {int(pos[b * n]) + 1} "
                         f"but MON is {vals[0]:g}")
             elif vals[0] <= 12:
                 raise ValueError(
-                    f"Monthly output.rch: block {b} should be an annual block (MON = year) "
+                    f"Monthly {file}: block {b} should be an annual block (MON = year) "
                     f"but MON is {vals[0]:g}")
 
         keep = (pos < 12) & (blocks != last)
@@ -138,9 +151,10 @@ class OutputFileManager:
 
         if columns is not None:
             columns = _RCH_DEFAULT_COLS + [c for c in columns if c not in _RCH_DEFAULT_COLS]
+        self._check_all_printed('.rch')
         df = self._get_reader('.rch').read(columns)
         if file_freq == 'MS':
-            df = self._split_monthly_rch(df)
+            df = self._split_monthly(df, 'RCH', 'output.rch')
 
         if reach_id is not None:
             df = df[df['RCH'].isin(reach_id)]
@@ -173,7 +187,10 @@ class OutputFileManager:
             hru_id = [hru_id]
         if columns is not None:
             columns = _HRU_DEFAULT_COLS + [c for c in columns if c not in _HRU_DEFAULT_COLS]
+        self._check_all_printed('.hru')
         df = self._get_reader('.hru').read(columns)
+        if self._file_freq() == 'MS':
+            df = self._split_monthly(df, 'HRU', 'output.hru')
         if hru_id is not None:
             df = df[df['HRU'].isin(hru_id)]
         return df
@@ -186,7 +203,10 @@ class OutputFileManager:
             sub_id = [sub_id]
         if columns is not None:
             columns = _SUB_DEFAULT_COLS + [c for c in columns if c not in _SUB_DEFAULT_COLS]
+        self._check_all_printed('.sub')
         df = self._get_reader('.sub').read(columns)
+        if self._file_freq() == 'MS':
+            df = self._split_monthly(df, 'SUB', 'output.sub')
         if sub_id is not None:
             df = df[df['SUB'].isin(sub_id)]
         return df

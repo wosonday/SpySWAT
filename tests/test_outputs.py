@@ -21,7 +21,7 @@ class FakeTxInOut:
         return self.directory / 'file.cio'
 
     def get_output_file(self, ext):
-        return self.directory / {'.rch': 'output.rch', '.sed': 'output.sed'}[ext]
+        return self.directory / f'output{ext}'
 
 
 def write_cio(directory: Path, iprint: int, nbyr: int = 5, iyr: int = 2000, skip: int = 0):
@@ -290,7 +290,6 @@ def test_sed_mapping_layout():
 
 def test_read_sed_daily(env):
     d, tx = env
-    n = 2
     lines = ['       RCH      GIS   MON']
     for day in (1, 2):
         for r in (1, 2):
@@ -300,6 +299,7 @@ def test_read_sed_daily(env):
                 s, e = info['colspec']
                 buf[s:e] = '0.0000E+00'.rjust(e - s).encode()
             buf[6:10] = str(r).rjust(4).encode()
+            buf[10:19] = b'0'.rjust(9)          # GIS is an integer
             buf[19:25] = str(day).rjust(6).encode()
             s, e = SedimentMapping.get_colspec('SED_OUTtons')
             buf[s:e] = f"{r * 10 + day:.4E}".rjust(12).encode()
@@ -314,3 +314,54 @@ def test_read_sed_monthly_not_implemented(tmp_path):
     write_cio(tmp_path, iprint=0)
     with pytest.raises(NotImplementedError, match="SED_OUTtons"):
         OutputFileManager(FakeTxInOut(tmp_path)).read_sed()
+
+
+# ── output.sub and output.hru: same rules as output.rch ──────────────────────
+
+def sub_line(sub: int, mon: str, precip: float) -> str:
+    return (f"BIGSUB{sub:5d} {0:8d} {mon:>4s}.12345E+02{precip:10.3f}" + "     0.500" * 17
+            + " .00000E+00" + " 0.000E+00" * 5)
+
+
+def hru_line(hru: int, mon: str, precip: float) -> str:
+    return (f"AGRR{hru:5d} 000010001    1    0 {mon:>4s}.15968E+01{precip:10.3f}" + "     0.500" * 65
+            + " .00000E+00" * 2 + " 0.000E+00" * 8 + "     0.000" * 3)
+
+
+@pytest.mark.parametrize("name, line", [("sub", sub_line), ("hru", hru_line)])
+def test_monthly_sub_and_hru_return_only_months(tmp_path, name, line):
+    """Two years, three units, 100 mm each month: the total of one unit is 2400 mm."""
+    write_cio(tmp_path, iprint=0, nbyr=2)
+    rows = []
+    for year in (2000, 2001):
+        rows += [line(u, str(m), 100.0) for m in range(1, 13) for u in (1, 2, 3)]
+        rows += [line(u, str(year), 1200.0) for u in (1, 2, 3)]
+    rows += [line(u, "2.0", 1200.0) for u in (1, 2, 3)]
+    write_rch(tmp_path / f"output.{name}", rows)
+    df = getattr(OutputFileManager(FakeTxInOut(tmp_path)), f"read_{name}")("PRECIP", 2)
+    assert df["MON"].tolist() == list(range(1, 13)) * 2
+    assert df.iloc[:, -1].sum() == 2400
+
+
+@pytest.mark.parametrize("name, line_no", [("rch", 65), ("sub", 67), ("hru", 69)])
+def test_selected_output_variables_are_refused(tmp_path, name, line_no):
+    """SWAT prints only the variables selected in file.cio, so the columns are not where the mapping says."""
+    write_cio(tmp_path, iprint=1)
+    lines = (tmp_path / "file.cio").read_text().splitlines()
+    lines[line_no - 1] = "   2   6  13" + "   0" * 12
+    (tmp_path / "file.cio").write_text("\n".join(lines) + "\n")
+    write_rch(tmp_path / f"output.{name}", ["REACH    1        0     1" + "  0.1000E+03" * 4])
+    with pytest.raises(ValueError, match=rf"line {line_no} of file.cio.*\[2, 6, 13\]"):
+        getattr(OutputFileManager(FakeTxInOut(tmp_path)), f"read_{name}")()
+
+
+@pytest.mark.parametrize("line_65", [None, "", "   0" * 20, "   0" * 20 + "    | IPDVAR 2 6"])
+def test_all_variables_printed(tmp_path, line_65):
+    """No line 65 (a short file.cio), an empty one or only zeros: every variable is in the file."""
+    write_cio(tmp_path, iprint=1)
+    lines = (tmp_path / "file.cio").read_text().splitlines()
+    lines = lines[:60] if line_65 is None else lines[:64] + [line_65] + lines[65:]
+    (tmp_path / "file.cio").write_text("\n".join(lines) + "\n")
+    write_rch(tmp_path / "output.rch", daily_rows(2, 3))
+    df = OutputFileManager(FakeTxInOut(tmp_path)).read_rch("FLOW_OUTcms", 2)
+    assert df["FLOW_OUTcms"].tolist() == [2001, 2002, 2003]

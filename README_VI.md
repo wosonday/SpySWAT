@@ -817,7 +817,7 @@ Biến phổ biến trong output.rch:
 | `NO3_OUTkg` | kg | Nitrat |
 | `ORG_N_kg` | kg | Nitơ hữu cơ |
 
-`read_rch` đọc bước in từ `file.cio` và tách file tháng thành các khối tháng (bỏ dòng năm và trung bình năm). Kết quả được cache theo dấu file (thời điểm sửa và kích thước), nên lần chạy SWAT mới luôn được đọc lại; `project.run()` cũng xóa cache. Lỗi phân tích nêu rõ file, dòng và cột.
+`read_rch`, `read_sub` và `read_hru` đọc bước in từ `file.cio` và tách file tháng thành các khối tháng (bỏ dòng năm và trung bình năm). Các hàm này từ chối file chỉ in những biến được chọn ở dòng 65, 67 hoặc 69 của `file.cio`: đặt mọi mã ở dòng đó về 0 rồi chạy lại SWAT. Kết quả được cache theo dấu file (thời điểm sửa và kích thước), nên lần chạy SWAT mới luôn được đọc lại; `project.run()` cũng xóa cache. Lỗi phân tích nêu rõ file, dòng và cột.
 
 ```python
 project.Output.check_complete(".rch")   # báo RuntimeError kèm lý do nếu output.rch không dùng được

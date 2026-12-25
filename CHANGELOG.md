@@ -9,10 +9,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Monthly `read_sub()` and `read_hru()` return only the months, as `read_rch()` does. The yearly rows and the
+  average annual row are gone; code that used them has to add up the months. A monthly simulation that does not
+  cover whole years raises `ValueError`.
+- `read_rch()`, `read_sub()` and `read_hru()` raise `ValueError` when `file.cio` selects single output variables
+  (line 65, 67 or 69). They used to return another variable without a message.
 - Repository only, not part of the package: team workflow harness synced to v4.2 (`harn-5`).
 
 ### Fixed
 
+- `read_sub("AREAkm2")` lost the decimal point: 12.345 km² came back as 1,234,500.
+- `read_hru()` can return the land use (`LULC`, as text) and all columns; both raised an error.
+- `read_sed()` reads `output.sed` of SWAT revision 695, whose reach number is six characters wide.
+- `read_rch()` could lose the minus sign of a negative value.
 - `Weather.writePcp()` wrote rain of 1000 mm/day or more in six characters. SWAT reads five
   (`f5.1`), so every later gauge on that line was shifted and floods could grow more than tenfold.
   Such values are now written as `1199.`; a value that cannot fit raises `ValueError`. Rerun

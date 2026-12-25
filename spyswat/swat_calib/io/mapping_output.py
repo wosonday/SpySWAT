@@ -92,9 +92,29 @@ class SWATReaderCache:
         }
 
 
+# file type -> (name of the object number, characters before the first decimal point of a
+# data line without the object number)
+_ID_FIELD = {'.rch': ('RCH', 24), '.sed': ('RCH', 24), '.sub': ('SUB', 20), '.hru': ('HRU', 29)}
+
+
+def _get_id_width(path: Path, line: str, line_no: int) -> int:
+    """How many characters wide SWAT printed the object number (RCH, SUB or HRU).
+
+    The width depends on the SWAT revision (REACH: i4 in 670, i6 in output.sed of 695). The first
+    decimal point of a data line belongs to the area, the field that follows the identifiers.
+    """
+    width = line.find('.') - _ID_FIELD[path.suffix][1]
+    if not 4 <= width <= 7:
+        raise ValueError(
+            f"{path}: line {line_no} does not have the expected layout (calendar dates, "
+            f"ICALEN = 1, are not supported); raw text: {line.rstrip()[:80]!r}")
+    return width
+
+
 def _parse_fixed_width(path: Path, lines: List[str], first_line_no: int,
-                       names: List[str], colspecs: List[Tuple[int, int]]) -> pd.DataFrame:
-    """Slice fixed-width ``lines`` into a float32 DataFrame.
+                       names: List[str], colspecs: List[Tuple[int, int]],
+                       text: frozenset = frozenset()) -> pd.DataFrame:
+    """Slice fixed-width ``lines`` into a DataFrame: float32, or str for the ``text`` columns.
 
     Errors always name the file, the 1-based line number in the file, the
     column and the raw text. The terminator of a line is never part of a field.
@@ -119,13 +139,16 @@ def _parse_fixed_width(path: Path, lines: List[str], first_line_no: int,
     out: Dict[str, np.ndarray] = {}
     for name, (start, end) in zip(names, colspecs):
         raw = [ln[start:end].strip() for ln in lines]
+        if name in text:
+            out[name] = np.array(raw, dtype=object)
+            continue
         vals = _fix_fortran_exp(raw)
-        try:
+        try:  # boundary: parse
             arr = np.array(vals, dtype=np.float64)
         except (ValueError, TypeError):
             arr = None
             for i, v in enumerate(vals):
-                try:
+                try:  # boundary: parse
                     float(v)
                 except (ValueError, TypeError):
                     raise ValueError(
@@ -247,7 +270,14 @@ class OutputFileReader:
 
         skip = self.skip_header or 0
         lines = ReadFileLine._read_file(self.filepath, skiprows=skip)
-        self.data = _parse_fixed_width(self.filepath, lines, skip + 1, names, colspecs)
+        if self.file_type in _ID_FIELD and lines and lines[0].strip():
+            id_info = self.mapping_class.get_column_info(_ID_FIELD[self.file_type][0])
+            if id_info is not None:    # a registered mapping may leave the object number out
+                id_start, id_end = id_info['colspec']
+                shift = _get_id_width(self.filepath, lines[0], skip + 1) - (id_end - id_start)
+                colspecs = [(a + shift * (a > id_start), b + shift * (a >= id_start)) for a, b in colspecs]
+        text = frozenset(n for n in names if self.mapping_class.get_column_info(n).get('dtype') == 'str')
+        self.data = _parse_fixed_width(self.filepath, lines, skip + 1, names, colspecs, text)
         logger.debug("Read %s: %d rows from %s",
                      self.file_type.upper(), len(self.data), self.filepath.name)
         return self.data
