@@ -33,3 +33,9 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Checks: all product tests on Windows, Python 3.12, SALib installed → 684 passed / 5 skipped / 0 failed.
 - The branch was put on top of the review commit of `fix/clean-1-readers`; the earlier 51dd694 is now 56f2630.
 - Long-term finding: file names that differ only in case are one file on Windows; remove before copying.
+
+## 2026-12-25 07:17 · Claude Code (Opus 5.6) · review round 2
+- `agy` `gemini-4-hydrogen-high` at 970e3cd: PASS, no Blocker. The five Minor findings repeat round 1, whose answers stay.
+- Open for a later task: `output*.*` also skips an input file of the user whose name starts with `output`; add tests of
+  `setup()` without a manifest and of an edited parameter file.
+- Long-term finding: none
