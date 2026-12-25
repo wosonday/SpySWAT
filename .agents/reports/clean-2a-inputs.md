@@ -17,7 +17,7 @@
   round 2 PASS at 970e3cd.
 - Reviewer, Copilot CLI `mai-code-2-flash`, both branches: round 3 FAIL at 715f598, answered with evidence and a README
   sentence; round 4 PASS at b7c8d34. Later commits change only `.agents/`.
-- Merge into `main`: pending, the owner decides
+- Merge into `main`: 4a8e68f, made by Copilot CLI at the owner's request. Audit on `main`: see the log. Not pushed.
 
 ## Not verified
 - An input replaced with the same size and the same modification time is not noticed; the READMEs say so.
@@ -26,3 +26,4 @@
 
 ## Remaining work
 - `output*.*` also skips an input file of the user whose name starts with `output`.
+- `test_exception_mid_batch_saves_finished_rows_and_resume_skips` can fail on a slow computer.

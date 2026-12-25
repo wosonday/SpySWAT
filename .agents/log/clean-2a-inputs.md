@@ -59,3 +59,12 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Minor, a monthly file with a single unit could be refused: checked, not so. The first number repeats in the next row, the block
   size is 1, and two years give the 24 months. A test of this case is a candidate for later.
 - Long-term finding: give a reviewer the diff in parts below about 30 KB; round 3 could not read one file of 79 KB.
+
+## 2026-12-25 07:46 · Claude Code (Opus 5.6) · merge and audit on main
+- Copilot CLI merged both branches at the owner's request, in two merge commits; the last one is 4a8e68f. The tree of `main` equals the reviewed branch.
+- Full suite on `main`, Windows, Python 3.12, SALib installed, four processes on a busy computer → 871 passed / 5 skipped /
+  1 failed: `test_exception_mid_batch_saves_finished_rows_and_resume_skips`. Rerun of `tests/test_scenarios.py` → 38 passed.
+- Cause of the failure: the test needs both jobs to end within the save interval of 10 s. With the interval set to 0 it fails in the same
+  way on 8c95f82, before the merge. A weak test on a slow computer, not a change of behaviour.
+- Open for a later task: make this test independent of the speed of the computer.
+- Long-term finding: rerun a failed timing test on the old code with the time limit forced before calling it flaky.

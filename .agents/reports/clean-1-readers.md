@@ -15,7 +15,7 @@
 
 ## Verdicts
 - Reviewer: PASS (round 1, `gemini-4-hydrogen-high`, HEAD 0243b2c); later commits change only `.agents/`
-- Merge into `main`: pending, the owner decides
+- Merge into `main`: 56dffad, made by Copilot CLI at the owner's request. Not pushed.
 
 ## Not verified
 - No real SWAT project and no real `output.sed`: step 9 of plan task 1 stays with the owner.
