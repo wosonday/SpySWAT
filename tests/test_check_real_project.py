@@ -3,6 +3,7 @@
 The synthetic outputs follow the FORMAT statements of SWAT itself, not the tables of the library.
 """
 import importlib.util
+import logging
 import re
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from test_working_folder import build_txinout
 from spyswat import SWATProject
 from spyswat.swat_calib.utils.output_mapping_info import ReachMapping, SubbasinMapping
 
+NAN = float("nan")
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_real_project.py"
 # Names of the variables in header.f of SWAT 2012, in the order in which SWAT prints them.
 RCH_NAMES = (
@@ -112,7 +114,8 @@ def check(script, tmp_path, monkeypatch, capsys):
         monkeypatch.setattr(SWATProject, "run", lambda self: swat(Path(self.txinout.directory), monthly))
         code = script.main(["--txtinout", str(source), "--swat-exe", str(exe), "--work", str(tmp_path / "work"), *extra])
         details = tmp_path / "work" / "details.txt"
-        return code, capsys.readouterr().out, details.read_text(encoding="utf-8") if details.exists() else ""
+        printed = capsys.readouterr()
+        return code, printed.out + printed.err, details.read_text(encoding="utf-8") if details.exists() else ""
     run.source = source
     return run
 
@@ -122,10 +125,32 @@ def check(script, tmp_path, monkeypatch, capsys):
     ("123456.789234567.890", [123456.789, 234567.890]),
     (" 0.123E+03-0.456E+02", [123.0, -45.6]),                        # e10.3, touching
     ("  0.2746-139  0.1000E+01", [2.746e-140, 1.0]),                 # Fortran drops the E
-    ("**********     1.500", [float("nan"), 1.5]),
+    ("**********     1.500", [NAN, 1.5]),
+    ("********************     1.500", [NAN, NAN, 1.5]),              # two fields that are too narrow
+    ("**********-1234.567", [NAN, -1234.567]),
+    ("123456.789**********", [123456.789, NAN]),
 ])
 def test_split_numbers(script, text, numbers):
-    assert script.split_numbers(text) == pytest.approx(numbers, nan_ok=True, abs=0)
+    assert script.split_numbers(text, 10) == pytest.approx(numbers, nan_ok=True, abs=0)
+
+
+@pytest.mark.parametrize("line, ids", [
+    ("AGRR    9 000070002    7    0    3.15968E+01", ("AGRR", "9", "000070002", "7", "0", "3")),
+    ("AGRR12345 00007000210000    0 2000.15968E+01", ("AGRR", "12345", "000070002", "10000", "0", "2000")),
+])
+def test_hru_numbers_may_touch(script, line, ids):
+    assert script._FILES["output.hru"][1].match(line).groups() == ids
+
+
+@pytest.mark.parametrize("column, names, place", [
+    ("SNO", ["SNOFALLmm", "SNOMELTmm"], None),                       # not another variable with the same start
+    ("GW_Q", ["GW_Q_Dmm", "GW_Qmm"], 1),
+    ("LATQ", ["LATQCNTmm", "LATQGENmm"], 1),
+    ("LATQ", ["SEDPkg/ha", "LAT Q(mm)"], 1),
+    ("BACTP", ["BACTLPct", "BACTPct"], 1),
+])
+def test_find_variable(script, column, names, place):
+    assert script.find_variable(column, names) == place
 
 
 @pytest.mark.parametrize("monthly", [False, True])
@@ -184,6 +209,53 @@ def test_a_swat_run_without_new_outputs_is_noticed(check):
     assert code == 1 and "PROBLEM  SWAT run" in screen
 
 
+def test_years_that_swat_skips_are_no_problem(check):
+    for line, value in ((7, 2), (8, 1999), (59, 1)):  # NBYR, IYR, NYSKIP: 1999 is not printed
+        set_cio(check.source, line, value)
+    code, screen, _ = check()
+    assert code == 0, screen
+
+
+def test_yearly_print_is_skipped_and_no_success(check):
+    set_cio(check.source, 58, 2)
+    code, screen, _ = check()
+    assert code == 1 and "yearly print" in screen and "nothing was compared" in screen
+    assert "could not be read" not in screen
+
+
+@pytest.mark.parametrize("extra", [[], ["--max-mb", "0.001"]])
+def test_no_compared_file_is_no_success(check, extra):
+    if extra:
+        write_outputs(check.source, False)
+    code, screen, _ = check(extra=["--no-run", *extra])
+    assert code == 1 and "nothing was compared" in screen and "reads the same" not in screen
+
+
+def test_a_column_that_swat_does_not_name_is_a_problem(check):
+    def other_header(folder, monthly):
+        write_outputs(folder, monthly)
+        text = (folder / "output.sub").read_text()
+        (folder / "output.sub").write_text(text.replace("    PETmm", "  OTHERmm"))
+    code, screen, _ = check(swat=other_header)
+    assert code == 1 and "PROBLEM  output.sub: columns that SWAT does not name in its header line: PET" in screen
+
+
+def test_an_unexpected_error_shows_no_path(check):
+    write_outputs(check.source, False)
+    set_cio(check.source, 58, 7)                      # unknown print code: the message of the library holds the path
+    folder = Path.cwd()
+    code, screen, details = check(extra=["--no-run"])
+    assert code == 1 and "ValueError" in screen
+    assert "file.cio" in details and str(check.source) not in screen
+    assert Path.cwd() == folder and logging.root.manager.disable == logging.NOTSET
+
+
+def test_the_work_folder_may_not_lie_in_the_project(check, script, tmp_path, capsys):
+    inside = check.source / "check"
+    assert script.main(["--txtinout", str(check.source), "--work", str(inside), "--no-run"]) == 2
+    assert not inside.exists() and "inside" in capsys.readouterr().out
+
+
 def test_a_work_folder_in_use_is_refused(check, tmp_path):
     (tmp_path / "work").mkdir()
     (tmp_path / "work" / "mine.txt").write_text("keep")
@@ -194,5 +266,7 @@ def test_a_work_folder_in_use_is_refused(check, tmp_path):
 
 def test_existing_outputs_can_be_checked_without_a_run(check):
     write_outputs(check.source, False)
+    before = {p.name: p.read_bytes() for p in check.source.iterdir()}
     code, screen, _ = check(extra=["--no-run"], swat=lambda folder, monthly: pytest.fail("SWAT was started"))
     assert code == 0, screen
+    assert {p.name: p.read_bytes() for p in check.source.iterdir()} == before

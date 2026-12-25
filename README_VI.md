@@ -1114,13 +1114,13 @@ Test bị bỏ qua trên Windows: test dùng script POSIX làm exe giả (`tests
 
 ### Kiểm tra trên dự án của bạn
 
-Script này chép đầu vào của dự án, chạy SWAT một lần trên bản chép và so mọi giá trị SpySWAT đọc được với file của SWAT. Thứ tự cột lấy từ dòng tiêu đề của SWAT. TxtInOut của bạn chỉ được đọc.
+Script này chép đầu vào của dự án, chạy SWAT một lần trên bản chép và so các giá trị SpySWAT đọc từ `output.rch`, `output.sub`, `output.hru` và `output.sed` (in theo ngày) với file của SWAT. File lớn hơn 300 MB được bỏ qua, trừ khi bạn tăng `--max-mb`. Thứ tự cột lấy từ dòng tiêu đề của SWAT. TxtInOut của bạn chỉ được đọc.
 
 ```bash
 python scripts/check_real_project.py --txtinout D:/SWAT/TxtInOut --swat-exe D:/SWAT/swat.exe --work D:/SWAT/check
 ```
 
-Kết quả chỉ nêu tên file và tên cột, không có số liệu hay đường dẫn. Số liệu của chỗ lệch nằm trong `details.txt` ở thư mục làm việc; đừng chia sẻ file đó. `--no-run` kiểm tra các file kết quả đã có sẵn.
+Kết quả chỉ nêu tên file và tên cột, không có số liệu hay đường dẫn. Số liệu của chỗ lệch nằm trong `details.txt`, còn thông báo của SWAT nằm trong `swat.log`, đều ở thư mục làm việc; đừng chia sẻ hai file đó. `--no-run` kiểm tra các file kết quả đã có sẵn.
 
 ---
 

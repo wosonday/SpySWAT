@@ -16,3 +16,19 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
   because `get_date_range` counts whole years.
 - Long-term finding: the expected value of a reader test has to come from the program that writes the file.
 - Previous commit: f1f6c11
+
+## 2026-12-25 · Claude Code (Opus 5.6) · review round 1, rework 1
+- `agy` `gemini-4-hydrogen-high` at 6f299a2: FAIL, five Blockers, all about the script, all right. The session id was removed
+  from the stored file. The SWAT source files in the review folder were empty (my mistake); round 2 gets them.
+- Fixed, each with a test that failed before: (1) GIS and a five-digit SUB touch in `output.hru`; (2) fields of stars that
+  touch; (3) success although nothing was compared; a column that SWAT does not name is now a problem; (4) yearly print is
+  skipped; (5) any unexpected error shows its type only, its text goes to `details.txt`.
+- Beyond the review: the messages of SWAT itself go to `swat.log`, because they may hold names and paths.
+- Minor, done: a SpySWAT name matches only itself plus a known unit; folder and logging are restored after an error; an unusable
+  work folder gives exit code 2; README, CHANGELOG; tests of skipped years, `--work` inside the project, and stderr.
+- Minor, no change: the header names of `output.hru` are all a10 (`headout.f`, format 1020), only the values of BACTP and BACTL
+  stand behind an extra blank; `watout.dat` has no named columns, the README lists the four files that are compared.
+- Files changed besides the script: both READMEs, `CHANGELOG.md`, `pyproject.toml`, two test files.
+- Checks: 32 tests of the script pass. All product tests at 6f299a2 except `tests/test_scenarios.py` → 686 passed / 5 skipped; that
+  file was stopped after 15 minutes on a busy computer and runs again in the next step.
+- Long-term finding: a check script has to fail when it compared nothing.

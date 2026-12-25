@@ -25,7 +25,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - `scripts/check_real_project.py` in the repository compares what SpySWAT reads with what SWAT wrote, on a project of
-  your own; its results show no value and no path.
+  your own; the screen shows no value and no path; `details.txt` and `swat.log` in its work folder do.
 - `seed` for `morris_salib` and `sobol_method`. It repeats the samples and the confidence intervals.
 - All sensitivity methods take `((low, high), method, subbasins)`, the ranges of `calibration`.
 

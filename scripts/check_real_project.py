@@ -7,10 +7,10 @@ SpySWAT, and by itself. Its own reading takes the order of the variables from th
 the column tables of SpySWAT. Your TxtInOut is only read.
 
 The screen shows names and OK, PROBLEM or SKIPPED, no value and no path, so it can be passed on. The lines and values
-behind a problem go to ``<work>/details.txt``: keep that file on your computer.
+behind a problem go to ``<work>/details.txt`` and the messages of SWAT to ``<work>/swat.log``: keep both on your computer.
 
 ``--no-run`` compares the outputs that are already in TxtInOut; SWAT is not started and nothing is copied.
-Exit code: 0 everything agrees, 1 at least one problem, 2 the check could not start.
+Exit code: 0 everything that was compared agrees, 1 at least one problem or nothing compared, 2 could not start.
 """
 import argparse
 import logging
@@ -19,6 +19,8 @@ import re
 import shutil
 import sys
 import time
+import warnings
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -31,12 +33,14 @@ _FILES = {
     "output.rch": (("RCH", "GIS", "MON"), re.compile(rf"REACH\s*(\d+)\s+(\d+)\s+{_MON}"), 12),
     "output.sub": (("SUB", "GIS", "MON"), re.compile(rf"BIGSUB\s*(\d+)\s+(\d+)\s+{_MON}"), 10),
     "output.hru": (("LULC", "HRU", "GIS", "SUB", "MGT", "MON"),
-                   re.compile(rf"(.{{4}})\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+{_MON}"), 10),
+                   re.compile(rf"(.{{4}})\s*(\d+)\s+(\d{{1,9}})\s*(\d+)\s+(\d+)\s+{_MON}"), 10),     # GIS: a5,a4
     "output.sed": (("RCH", "GIS", "MON"), re.compile(rf"REACH\s*(\d+)\s+(\d+)\s+{_MON}"), None),
 }
 # Numbers that fill their whole field touch each other: f10.3, e10.3, or an exponent without its E.
-_TOUCHING = re.compile(r"[-+]?\d*\.(?:\d+E[-+]\d{2}|\d+[-+]\d{3}(?![\d.])|\d{3})")
+_TOUCHING = r"[-+]?\d*\.(?:\d+E[-+]\d{2}|\d+[-+]\d{3}(?![\d.])|\d{3})"
 _NO_E = re.compile(r"(\.\d+)([-+]\d{3})$")
+# What SWAT may print behind the SpySWAT name of a variable: its unit, or the rest of LATQGENmm.
+_UNITS = ("", "MM", "M", "THA", "KGHA", "KGH", "CT", "PCT", "DGC", "MJM2", "GENMM")
 
 
 class Report:
@@ -45,10 +49,9 @@ class Report:
     def __init__(self, path: Path):
         self.path = path
         self.problems = 0
-        self.agreed = 0
+        self.compared: list[str] = []
 
     def ok(self, text: str) -> None:
-        self.agreed += 1
         print(f"OK       {text}")
 
     def skipped(self, text: str) -> None:
@@ -65,16 +68,16 @@ def get_plain_name(name: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", name.upper())
 
 
-def split_numbers(text: str) -> list[float]:
-    """The numbers of a line; NaN for a field that is no number, for example ``**********``."""
+def split_numbers(text: str, width: int) -> list[float]:
+    """The numbers of a line; NaN for a field of ``width`` stars (a number too large for its field)."""
     try:  # boundary: parse
         return [float(token) for token in text.split()]
     except ValueError:
         numbers = []            # rare: take the fields of this line apart
     for token in text.split():
         parts = [token]
-        if token.count(".") > 1:
-            found = _TOUCHING.findall(token)
+        if token.count(".") > 1 or "*" in token:
+            found = re.findall(rf"\*{{{width}}}|{_TOUCHING}", token)
             parts = found if "".join(found) == token else parts
         for part in parts:
             part = _NO_E.sub(r"\1E\2", part)
@@ -97,10 +100,9 @@ def read_header(path: Path, width: int | None) -> tuple[int, list[str]]:
 
 def find_variable(column: str, names: list[str]) -> int | None:
     """Position of a SpySWAT column among the names SWAT printed (they carry the unit: ETmm, SYLDt/ha)."""
-    wanted = get_plain_name(column)
-    found = [(len(get_plain_name(name)), i) for i, name in enumerate(names)
-             if get_plain_name(name).startswith(wanted)]
-    return min(found)[1] if found else None
+    wanted = {get_plain_name(column) + unit for unit in _UNITS}
+    found = [i for i, name in enumerate(names) if get_plain_name(name) in wanted]
+    return found[0] if len(found) == 1 else None
 
 
 def read_raw(path: Path, columns: list[str]) -> tuple[dict, list[str], np.ndarray]:
@@ -121,7 +123,7 @@ def read_raw(path: Path, columns: list[str]) -> tuple[dict, list[str], np.ndarra
             ids = id_pattern.match(line)
             if ids is None:
                 raise ValueError(f"line {number} has no known identifiers: {line[:60]!r}")
-            values = split_numbers(line[ids.end():])
+            values = split_numbers(line[ids.end():], width or 12)
             if len(values) <= max(places.values()):
                 raise ValueError(f"line {number} has only {len(values)} numbers: {line[:60]!r}")
             texts.append(ids.groups())
@@ -188,7 +190,11 @@ def check_output(project, folder: Path, name: str, max_mb: float, report: Report
     if name == "output.sed" and freq != "D":
         report.skipped(f"{name}: SpySWAT reads it for daily print only")
         return
+    if freq == "YS":
+        report.skipped(f"{name}: yearly print (IPRINT = 2) is not covered by this check")
+        return
     unit = {"output.sub": "SUB", "output.hru": "HRU"}.get(name, "RCH")
+    report.compared.append(name)
     try:  # boundary: ui
         frame = getattr(project.Output, f"read_{name[-3:]}")()
         raw, missing, lines = read_raw(path, list(frame.columns))
@@ -208,7 +214,7 @@ def check_output(project, folder: Path, name: str, max_mb: float, report: Report
     else:
         report.ok(f"{name}: values of {compared} columns agree")
     if missing:
-        report.skipped(f"{name}: not in the header line of SWAT, not compared: {', '.join(missing)}")
+        report.problem(f"{name}: columns that SWAT does not name in its header line: {', '.join(missing)}")
     reason = check_dates(project, frame, unit)
     if reason:
         report.problem(f"{name}: dates do not fit the simulation period in file.cio", reason)
@@ -220,12 +226,30 @@ def get_file_stats(folder: Path) -> dict:
     return {p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in folder.iterdir() if p.is_file()}
 
 
+@contextmanager
+def send_child_output_to(path: Path):
+    """Programs started inside the block write to ``path``: the messages of SWAT may hold names and paths."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    saved = os.dup(1), os.dup(2)
+    with open(path, "ab") as f:
+        os.dup2(f.fileno(), 1)
+        os.dup2(f.fileno(), 2)
+    try:
+        yield
+    finally:
+        for number, copy in zip((1, 2), saved, strict=True):
+            os.dup2(copy, number)
+            os.close(copy)
+
+
 def run_swat(project, folder: Path, report: Report) -> bool:
     """Run SWAT once; False when it failed or wrote no new output.rch."""
-    print("Running SWAT once in the copy; this takes as long as one normal run ...", flush=True)
+    print("Running SWAT once in the copy; this takes as long as one normal run (progress: swat.log) ...", flush=True)
     start = time.time()
     try:  # boundary: ui
-        project.run()
+        with send_child_output_to(report.path.with_name("swat.log")):
+            project.run()
         project.Output.check_complete(".rch")
     except Exception as exc:
         report.problem(f"SWAT run: no usable output.rch ({type(exc).__name__}, see details.txt)", str(exc))
@@ -259,41 +283,60 @@ def find_reason_not_to_start(args: argparse.Namespace) -> str:
     return ""
 
 
-def main(argv=None) -> int:
-    args = parse_arguments(argv)
-    reason = find_reason_not_to_start(args)
-    if reason:
-        print(f"Cannot start: {reason}")
-        return 2
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))        # check the code of this repository
+def check_project(source: Path, work: Path, exe: Path, args: argparse.Namespace, report: Report) -> None:
+    """Copy, run and compare. SpySWAT is imported here, from the repository that holds this script."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from spyswat import SWATProject
 
-    source, work = args.txtinout.resolve(), args.work.resolve()
-    exe = args.swat_exe.resolve() if args.swat_exe else work / "not-needed.exe"
-    work.mkdir(parents=True, exist_ok=True)
     before = get_file_stats(source)
     folder = source
     if not args.no_run:
         folder = work / "TxtInOut"
         print("Copying the input files ...", flush=True)
         shutil.copytree(source, folder, ignore=shutil.ignore_patterns(*_OUTPUTS))
-    os.chdir(work)                          # SpySWAT writes logs/ into the current folder
-    logging.disable(logging.CRITICAL)       # its messages hold paths
-    report = Report(work / "details.txt")
     project = SWATProject(folder, work / "parallel", exe)
     if args.no_run or run_swat(project, folder, report):
         for name in _FILES:
             check_output(project, folder, name, args.max_mb, report)
+        if not report.compared:
+            report.problem("nothing was compared")
     if get_file_stats(source) == before:
         report.ok("your TxtInOut is unchanged")
     else:
         report.problem("your TxtInOut changed during the check (another program?)")
-    logging.disable(logging.NOTSET)
+
+
+def main(argv=None) -> int:
+    args = parse_arguments(argv)
+    reason = find_reason_not_to_start(args)
+    if reason:
+        print(f"Cannot start: {reason}")
+        return 2
+    source, work = args.txtinout.resolve(), args.work.resolve()
+    exe = args.swat_exe.resolve() if args.swat_exe else work / "not-needed.exe"
+    old_folder = Path.cwd()
+    try:  # boundary: ui
+        work.mkdir(parents=True, exist_ok=True)
+        os.chdir(work)                      # SpySWAT writes logs/ into the current folder
+    except OSError as exc:
+        print(f"Cannot start: the work folder cannot be used ({type(exc).__name__})")
+        return 2
+    logging.disable(logging.CRITICAL)       # the messages of SpySWAT hold paths
+    report = Report(work / "details.txt")
+    try:  # boundary: ui
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            check_project(source, work, exe, args, report)
+    except Exception as exc:
+        report.problem(f"the check stopped ({type(exc).__name__}, see details.txt)", str(exc))
+    finally:
+        logging.disable(logging.NOTSET)
+        os.chdir(old_folder)
     print()
     if report.problems:
         print(f"Result: {report.problems} problem(s). Lines and values are in details.txt in the work folder.")
         return 1
-    print("Result: SpySWAT reads the same as SWAT wrote.")
+    print(f"Result: SpySWAT reads the same as SWAT wrote in {', '.join(report.compared)}.")
     return 0
 
 
