@@ -18,3 +18,14 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Not verified: no real SWAT project.
 - Long-term finding: a seed for the samples is not enough for a repeatable result; compare the whole result in the test.
 - Previous commit: b076a6f
+
+## 2026-12-25 · Claude Code (Opus 5.6) · review round 1
+- `agy` `gemini-4-hydrogen-high` at cdca75e: PASS, no Blocker, six Minor.
+- Done: a test of `one_at_a_time` and `morris_method` without observations, with method, subbasins and `baseline_params`. It
+  fails on the old code and passes now. `tests/test_sensitivity.py` → 33 passed. With the unchanged files: 708 passed / 5 skipped.
+- No change: a range of zero width gives no effect, as before; odd `n_levels` stay inside the range; a period inside the
+  last month but after its first day gives `n` = 0 and NaN, as `step="M"` on daily output does; `MonthEnd` of pandas needs no
+  test of February; `init_queue_listener` calls `init` itself when nothing did.
+- The review calls the boundary marks unlogged: they are in commit 4911be4, as the entry above says. It saw one joint diff.
+- Harness tests on this branch → 188 passed.
+- Long-term finding: none

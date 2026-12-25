@@ -147,6 +147,19 @@ def test_method_and_subbasins_reach_the_run(obs, method, options):
     assert all(-0.2 <= ps["A.mgt"][0][0] <= 0.2 for ps in seen)
 
 
+@pytest.mark.parametrize("method, options", [
+    ("one_at_a_time", {"n_steps": 2, "baseline_params": {"A.mgt": 0.1, "B.gw": 0.5}}),
+    ("morris_method", {"n_trajectories": 2, "seed": 0}),
+])
+def test_method_and_subbasins_reach_the_run_without_observations(method, options):
+    s = make_sens()
+    s._manager._backup_state = s._manager._restore_state = MagicMock()
+    s.project.Output.read_rch.return_value = {"FLOW_OUTcms": pd.Series([1.0, 2.0])}
+    getattr(s, method)({"A.mgt": ((-0.2, 0.2), "r", [1, 2]), "B.gw": (0.0, 1.0)}, **options)
+    written = [call.args[0] for call in s.project.HRU.update_params.call_args_list]
+    assert written and all(ps["A.mgt"][0][1:] == ("r", [1, 2]) and ps["B.gw"][0][1] == "v" for ps in written)
+
+
 @pytest.mark.parametrize("number", [np.int64, np.float32])
 @pytest.mark.parametrize("method, options", ALL_METHODS)
 def test_ranges_may_hold_numpy_numbers(obs, method, options, number):
