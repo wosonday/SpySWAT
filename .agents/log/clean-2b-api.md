@@ -43,3 +43,15 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - `agy` `gemini-4-hydrogen-high` at 59ca229: PASS, no Blocker. The Minor findings repeat rounds 1 and 2, whose answers stay.
 - All product tests at 59ca229 on Windows, Python 3.12, SALib installed → 709 passed / 5 skipped / 0 failed.
 - Long-term finding: none
+
+## 2026-12-25 · Claude Code (Opus 5.6) · merge and audit on main
+- Copilot CLI merged the branch at the owner's request: 15a8fc7. The tree of `main` equals the reviewed branch (d29063f).
+- Full suite on `main`, Windows, Python 3.12, SALib installed, processor at 100 % because of other programs → 895 passed /
+  5 skipped / 2 failed, both in `tests/test_scenarios.py`; this branch changes neither that file nor the scheduler. Before the
+  merge, with less load, the same code gave 709 + 188 passed, 0 failed.
+- `test_all_jobs_overlap_across_two_bases` needs four jobs of 0.6 s to overlap; their processes started up to 5 s apart.
+  Rerun of the file → passed.
+- `test_exception_mid_batch_saves_finished_rows_and_resume_skips` failed again in the rerun (37 passed / 1 failed): the first
+  job ended after 17.3 s, the save interval is 10 s. With the interval raised to 3600 s it passes on `main`.
+- Open for a later task: make both tests independent of the speed of the computer.
+- Long-term finding: tests that compare clock times fail on a busy computer; let jobs wait for each other instead.

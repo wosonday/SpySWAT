@@ -18,10 +18,11 @@
 ## Verdicts
 - Reviewer, `gemini-4-hydrogen-high`: round 1 PASS at cdca75e; round 2 FAIL at dfa1428 (sign of `mu` for a reversed range),
   fixed; round 3 PASS at 59ca229. Later commits change only `.agents/`.
-- Merge into `main`: pending, the owner decides
+- Merge into `main`: 15a8fc7, made by Copilot CLI at the owner's request. Audit on `main`: see the log. Not pushed.
 
 ## Not verified
 - No real SWAT project.
 
 ## Remaining work
 - Rankings made with `sensitivity(method="morris")` up to 0.3.2 have to be repeated by the owner.
+- Two timing tests in `tests/test_scenarios.py` can fail on a busy computer.
