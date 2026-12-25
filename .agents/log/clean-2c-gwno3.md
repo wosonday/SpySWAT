@@ -45,3 +45,13 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
   the default branch), the other blocks with i5. With such a file `read_hru` stops with an error for monthly print. Whether
   revision 695 does the same is not known; a monthly run of the check script on a real project shows it.
 - Previous commit: 624b511
+
+## 2026-12-25 · Claude Code (Opus 5.6) · merge and audit on main
+- `agy` `gemini-4-hydrogen-high` round 3 at 9ce9287: PASS. Copilot CLI merged the branch at the owner's request: 22220cc. The
+  tree of `main` equals the branch (d70cd07).
+- Full suite on `main`, Windows, Python 3.12, SALib installed, processor at 100 % because of other programs → 930 passed /
+  5 skipped / 2 failed. Guardrails: 0 violations. Harness lint: 0 errors.
+- The two failures are the clock tests of `tests/test_scenarios.py` named in the log of clean-2b-api
+  (`test_all_jobs_overlap_across_two_bases`, `test_exception_mid_batch_saves_finished_rows_and_resume_skips`); this branch
+  changes neither that file nor the scheduler. The first one passed at 624b511.
+- Long-term finding: none

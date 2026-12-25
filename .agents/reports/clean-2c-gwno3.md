@@ -1,6 +1,7 @@
 # Report clean-2c-gwno3
 
-- Branch: `fix/clean-2c-gwno3`, reviewed at `9ce9287d5b0b3e8cfdf2c395eb41272c32caf711`; not merged, not pushed.
+- Branch: `fix/clean-2c-gwno3`, reviewed at `9ce9287d5b0b3e8cfdf2c395eb41272c32caf711`; merged into `main` as
+  `22220cc` by Copilot CLI at the owner's request, not pushed. Audit on `main`: see the log.
 - Review: `agy` `gemini-4-hydrogen-high`, round 1 FAIL (five Blockers in the script), rounds 2 and 3 PASS.
 
 ## What changed
