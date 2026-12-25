@@ -71,7 +71,7 @@ class SWATSensitivity:
         """One sequential run (no observations) returning the mean output; inputs are
         backed up before and restored after, so the user's TxtInOut is left untouched."""
         key = f"mean_{output_variable}"
-        try:
+        try:  # boundary: orchestration
             with self._manager.sandbox():               # stale output.rch = failed run
                 self._manager._apply_and_run(params)
                 sim = self.project.Output.read_rch(
@@ -165,7 +165,7 @@ class SWATSensitivity:
             var, reach = seq_site
             scores = []
             for param_name, value, params in all_configs:
-                try:
+                try:  # boundary: orchestration
                     scores.append(self._sequential_mean(params, var, reach))
                 except Exception as e:
                     logger.error(f"OAT {param_name}={value}: {e}")
@@ -287,7 +287,7 @@ class SWATSensitivity:
             var, reach = seq_site
             all_scores = []
             for ps in all_steps:
-                try:
+                try:  # boundary: orchestration
                     all_scores.append(self._sequential_mean(ps, var, reach))
                 except Exception as e:
                     logger.error(f"Morris step error: {e}")
@@ -467,7 +467,7 @@ class SWATSensitivity:
                 "observed is required for morris_salib: pass a Series or a dict "
                 "keyed (variable, reach)."
             )
-        try:
+        try:  # boundary: process
             from SALib.sample import morris as morris_sample
             from SALib.analyze import morris as morris_analyze
         except ImportError:
@@ -600,8 +600,8 @@ class SWATSensitivity:
                 "observed is required for sobol_method: pass a Series or a dict "
                 "keyed (variable, reach)."
             )
-        try:
-            try:
+        try:  # boundary: process
+            try:  # boundary: process
                 from SALib.sample import sobol as saltelli  # SALib >= 1.4
             except ImportError:
                 from SALib.sample import saltelli         # SALib < 1.4
@@ -690,7 +690,7 @@ class SWATSensitivity:
             title:          Tiêu đề chung
             save_path:      Đường dẫn lưu file PNG (None = không lưu)
         """
-        try:
+        try:  # boundary: process
             import matplotlib.pyplot as plt
         except ImportError:
             raise ImportError("matplotlib is not installed. Run: pip install matplotlib")

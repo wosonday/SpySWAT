@@ -286,7 +286,7 @@ def _check_step(step, agg) -> None:
 # ── print step and aggregation ───────────────────────────────────────────────
 
 def _normalise_freq(freq) -> str:
-    try:
+    try:  # boundary: parse
         return _FREQ_CODES[freq]
     except (KeyError, TypeError):
         raise ValueError(
@@ -314,7 +314,7 @@ def _prepare_observations(obs_sites: Dict[SiteKey, pd.Series],
     """Reject observations whose step differs from the (possibly monthly) simulation."""
     required = "MS" if step == "M" else print_step
     for key, series in obs_sites.items():
-        try:
+        try:  # boundary: parse
             check_observation_step(series.index, required)
         except ValueError as exc:
             raise ValueError(f"observed[{key!r}]: {exc}") from None
@@ -367,7 +367,7 @@ def _resolve_periods(periods, obs_sites: Mapping[SiteKey, pd.Series],
 
 
 def _period_bounds(name: str, bounds) -> Tuple[pd.Timestamp, pd.Timestamp]:
-    try:
+    try:  # boundary: parse
         start_raw, end_raw = bounds
     except (TypeError, ValueError):
         raise ValueError(
