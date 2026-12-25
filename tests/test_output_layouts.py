@@ -27,8 +27,8 @@ def read(tmp_path, name: str, line: str, header: int, columns):
 
 
 def test_sub_area_keeps_its_decimal_point(tmp_path):
-    row = read(tmp_path, "output.sub", SUB, 9, ["SUB", "MON", "AREAkm2", "PRECIP", "GWNO3"])
-    assert row.tolist() == pytest.approx([7, 3, 12.345, 0.5, 16.5])
+    row = read(tmp_path, "output.sub", SUB, 9, ["SUB", "MON", "AREAkm2", "PRECIP", "LATNO3", "GWNO3"])
+    assert row.tolist() == pytest.approx([7, 3, 12.345, 0.5, 16.5, 17.5])
 
 
 def test_hru_land_use_is_text(tmp_path):

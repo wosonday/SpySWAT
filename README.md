@@ -1147,6 +1147,16 @@ pytest tests/ -q
 
 Skipped on Windows: tests that use a POSIX script as a fake SWAT executable (`tests/test_run.py`, `tests/test_working_folder.py`) and SALib tests when SALib is not installed.
 
+### Check on your own project
+
+This script copies the inputs of your project, runs SWAT once in the copy and compares every value that SpySWAT reads with the files of SWAT. It takes the order of the columns from the header lines of SWAT. Your TxtInOut is only read.
+
+```bash
+python scripts/check_real_project.py --txtinout D:/SWAT/TxtInOut --swat-exe D:/SWAT/swat.exe --work D:/SWAT/check
+```
+
+Its results name files and columns, no values and no paths. The values behind a problem are in `details.txt` in the work folder; keep that file private. `--no-run` checks the outputs you already have.
+
 ---
 
 ## References

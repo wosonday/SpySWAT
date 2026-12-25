@@ -349,7 +349,9 @@ class SubbasinMapping(SWATColumnMapping):
                  'unit': 'kg/ha', 'category': 'phosphorus'},
         'LATQ': {'colspec': (185, 195), 'dtype': 'float', 'description': 'Lateral flow',
                  'unit': 'mm', 'category': 'hydrology'},
-        'GWNO3': {'colspec': (195, 205), 'dtype': 'float', 'description': 'NO3 in groundwater',
+        'LATNO3': {'colspec': (195, 205), 'dtype': 'float', 'description': 'NO3 in lateral flow',
+                   'unit': 'kg/ha', 'category': 'nitrogen'},
+        'GWNO3': {'colspec': (205, 215), 'dtype': 'float', 'description': 'NO3 in groundwater',
                   'unit': 'kg/ha', 'category': 'nitrogen'},
     }
     @classmethod
