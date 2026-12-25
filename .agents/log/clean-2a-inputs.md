@@ -39,3 +39,16 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
 - Open for a later task: `output*.*` also skips an input file of the user whose name starts with `output`; add tests of
   `setup()` without a manifest and of an edited parameter file.
 - Long-term finding: none
+
+## 2026-12-25 07:28 · Claude Code (Opus 5.6) · review round 3 (Copilot CLI, at the owner's request)
+- Copilot `mai-code-2-flash` (the account offers only `auto`) at 715f598, both branches: FAIL, two Blockers.
+- Blocker 1, input replaced with the same size and the same modification time: true, and a decision of the approved plan
+  (task 2a, step 4). Before this branch nothing was compared. 6,000 small files and five of 60 MB in one folder: size and
+  time 0.17 s, contents 6.4 s from the warm cache, for the base and for every worker folder. Now stated in both READMEs, with the way out.
+- Blocker 2, output cache and freshness: not reachable. These lines are not changed by the branches; `stamp_output_rch` ages
+  the file before each run, SWAT writes the current time, nothing in the library copies an output file, and a wrong
+  guess raises `StaleOutputError` instead of returning a number.
+- Minor: tests of the same-size, same-time case would only fix the documented limit; `_split_monthly` takes any number of units and
+  years; comma-separated codes were answered in round 1 of `clean-1-readers`.
+- Harness tests at 715f598: 188 passed. With the 684 product tests: 872 passed, 5 skipped, 0 failed.
+- Files changed: both READMEs, the brief (review files). Long-term finding: none

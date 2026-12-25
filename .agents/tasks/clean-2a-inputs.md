@@ -11,7 +11,7 @@ work_type: bugfix
 ponytail: full
 skills: tdd
 skill_refs: skill://tdd/SKILL.md
-files_allowed: spyswat/swat_calib/core/workingFolder_manager.py, spyswat/swat_calib/core/run_state.py, spyswat/swat_calib/calibration/calib_manager.py, spyswat/swat_calib/scenarios/signature.py, spyswat/swat_calib/scenarios/batch.py, spyswat/swat_project.py, tests/test_working_folder.py, tests/test_scenario_signature.py, tests/test_facade_resume.py, README.md, README_VI.md, CHANGELOG.md, .agents/tasks/clean-2a-inputs.md, .agents/log/clean-2a-inputs.md, .agents/reviews/clean-2a-inputs-1.md, .agents/reviews/clean-2a-inputs-2.md, .agents/reports/clean-2a-inputs.md
+files_allowed: spyswat/swat_calib/core/workingFolder_manager.py, spyswat/swat_calib/core/run_state.py, spyswat/swat_calib/calibration/calib_manager.py, spyswat/swat_calib/scenarios/signature.py, spyswat/swat_calib/scenarios/batch.py, spyswat/swat_project.py, tests/test_working_folder.py, tests/test_scenario_signature.py, tests/test_facade_resume.py, README.md, README_VI.md, CHANGELOG.md, .agents/tasks/clean-2a-inputs.md, .agents/log/clean-2a-inputs.md, .agents/reviews/clean-2a-inputs-1.md, .agents/reviews/clean-2a-inputs-2.md, .agents/reviews/clean-2a-inputs-3.md, .agents/reviews/clean-2a-inputs-4.md, .agents/reports/clean-2a-inputs.md
 refs: docs/superpowers/plans/2026-12-24-source-cleanup.md (task 2a), docs/superpowers/specs/2026-12-24-source-audit.md (F11, F14), AGENTS.md (key design rules 4, 5 and 9)
 goal: A reused worker folder and a resumed session never use other inputs than TxtInOut holds now, and a SWAT run in between does not count as a change.
 out_of_scope: Morris, SALib and the other sensitivity changes of the trial (task 2b), and every other finding of the audit.

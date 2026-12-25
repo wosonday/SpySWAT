@@ -896,7 +896,7 @@ print(scores)   # danh sách float (NaN cho lần chạy lỗi)
 Mọi lần chạy song song đều bảo đảm:
 
 - **Khôi phục gốc trước:** mỗi worker chép lại file đầu vào từ TxtInOut của bạn trước khi áp tham số, nên thay đổi tương đối (`r`) và cộng (`a`) không bị cộng dồn qua các lô. TxtInOut của bạn không bao giờ bị sửa.
-- **Thư mục dùng lại luôn theo TxtInOut hiện tại:** `setup_parallel()` không có `overwrite=True` chép các file đầu vào đã đổi trong TxtInOut và xóa các file không còn. Đừng để file riêng của bạn trong các thư mục worker `TxInOut1..N`.
+- **Thư mục dùng lại luôn theo TxtInOut hiện tại:** `setup_parallel()` không có `overwrite=True` chép các file đầu vào đã đổi trong TxtInOut và xóa các file không còn. File được coi là không đổi khi kích thước và thời điểm sửa đều như cũ; nếu bạn thay file mà giữ nguyên cả hai, hãy dùng `overwrite=True` và tên phiên mới. Đừng để file riêng của bạn trong các thư mục worker `TxInOut1..N`.
 - **Cô lập lỗi:** lần chạy bị lỗi, quá thời gian hoặc không sinh output mới được báo là lỗi (`WorkerResult(ok=False, error=...)`) và nhận điểm NaN; không bao giờ đọc output cũ như output mới.
 - **Dừng sạch:** Ctrl+C kết thúc các tiến trình SWAT con (`taskkill /T` trên Windows).
 
