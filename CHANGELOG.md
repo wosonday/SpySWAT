@@ -24,11 +24,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- `scripts/check_real_project.py` in the repository compares what SpySWAT reads with what SWAT wrote, on a project of
+  your own; the screen shows no value and no path; `details.txt` and `swat.log` in its work folder do.
 - `seed` for `morris_salib` and `sobol_method`. It repeats the samples and the confidence intervals.
 - All sensitivity methods take `((low, high), method, subbasins)`, the ranges of `calibration`.
 
 ### Fixed
 
+- `read_sub("GWNO3")` returned the nitrate of the lateral flow. It now returns the nitrate of the groundwater, and the
+  new column `LATNO3` holds the other one. Check every result that used `GWNO3`.
 - The Morris ranking of `sensitivity(method="morris")` depended on the units: parameters with a wide range, such as
   `CN2` or `GW_DELAY`, were ranked too low, and some runs changed nothing. Repeat rankings made with this method;
   `morris_salib`, `sobol`, `oat` and the regression were not affected.

@@ -41,6 +41,7 @@ include = [
     "/spyswat",
     "/tests",
     "/docs/sample_*.py",
+    "/scripts/check_real_project.py",
     "/README.md",
     "/README_VI.md",
     "/CHANGELOG.md",
