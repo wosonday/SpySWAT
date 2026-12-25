@@ -579,7 +579,7 @@ class CalibrationManager:
         backup = Path(tempfile.mkdtemp(prefix="spyswat_backup_"))
         try:  # boundary: process
             for f in self._input_files(names):
-                shutil.copyfile(f, backup / f.name)
+                shutil.copy2(f, backup / f.name)
         except Exception:
             shutil.rmtree(backup, ignore_errors=True)
             raise

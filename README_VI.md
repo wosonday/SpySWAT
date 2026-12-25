@@ -222,6 +222,8 @@ Mỗi lần đánh giá chạy toàn bộ giai đoạn mô phỏng trong `file.c
 > Cấu hình phải khớp với phiên đã lưu: cùng `param_ranges` (khóa, thứ tự và cận),
 > `observed`, `metric`/`metrics`, tùy chọn thuật toán và `seed` (truyền `seed=None`
 > để dùng lại seed đã lưu); nếu không sẽ ném `ValueError` và phiên được giữ nguyên.
+> File đầu vào trong `TxtInOut` cũng phải giữ nguyên: sau khi sửa file, kể cả khi ghi
+> bộ tham số tốt nhất vào mô hình, hãy dùng tên phiên mới.
 > Phiên không tồn tại ném `FileNotFoundError`; `resume=False` trên phiên đã tồn tại
 > ném `FileExistsError`.
 
@@ -894,6 +896,7 @@ print(scores)   # danh sách float (NaN cho lần chạy lỗi)
 Mọi lần chạy song song đều bảo đảm:
 
 - **Khôi phục gốc trước:** mỗi worker chép lại file đầu vào từ TxtInOut của bạn trước khi áp tham số, nên thay đổi tương đối (`r`) và cộng (`a`) không bị cộng dồn qua các lô. TxtInOut của bạn không bao giờ bị sửa.
+- **Thư mục dùng lại luôn theo TxtInOut hiện tại:** `setup_parallel()` không có `overwrite=True` chép các file đầu vào đã đổi trong TxtInOut và xóa các file không còn. Đừng để file riêng của bạn trong các thư mục worker `TxInOut1..N`.
 - **Cô lập lỗi:** lần chạy bị lỗi, quá thời gian hoặc không sinh output mới được báo là lỗi (`WorkerResult(ok=False, error=...)`) và nhận điểm NaN; không bao giờ đọc output cũ như output mới.
 - **Dừng sạch:** Ctrl+C kết thúc các tiến trình SWAT con (`taskkill /T` trên Windows).
 

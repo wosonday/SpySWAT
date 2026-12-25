@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   cover whole years raises `ValueError`.
 - `read_rch()`, `read_sub()` and `read_hru()` raise `ValueError` when `file.cio` selects single output variables
   (line 65, 67 or 69). They used to return another variable without a message.
+- `project.calibration(..., resume=True)` raises `ValueError` when an input file in TxtInOut changed since the
+  session was written; use a new session name. A session of 0.3.2 still resumes, with a warning.
+- Backup, restore and copies to worker folders keep the modification time of the input files.
 - Repository only, not part of the package: team workflow harness synced to v4.2 (`harn-5`).
 
 ### Fixed
@@ -22,6 +25,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `read_hru()` can return the land use (`LULC`, as text) and all columns; both raised an error.
 - `read_sed()` reads `output.sed` of SWAT revision 695, whose reach number is six characters wide.
 - `read_rch()` could lose the minus sign of a negative value.
+- Parallel runs reused the worker folders of an earlier project object with their old weather, soil and other
+  input files. `setup_parallel()` now copies what changed in TxtInOut and removes what is gone. Rerun parallel
+  calibrations that followed an edit of TxtInOut without `overwrite=True`.
+- `ScenarioBatch.run(resume=True)` refused a stored batch after any SWAT run in the base TxtInOut, because files
+  that SWAT writes itself (`input.std`, `hyd.out`, ...) counted as inputs.
 - `Weather.writePcp()` wrote rain of 1000 mm/day or more in six characters. SWAT reads five
   (`f5.1`), so every later gauge on that line was shifted and floods could grow more than tenfold.
   Such values are now written as `1199.`; a value that cannot fit raises `ValueError`. Rerun

@@ -5,7 +5,7 @@ task_id: clean-2a-inputs
 branch: fix/clean-2a-inputs
 owner: coordinator
 snc: 2/1/1
-tier: vừa
+tier: mạnh
 phase: implementation
 work_type: bugfix
 ponytail: full

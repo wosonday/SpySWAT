@@ -143,6 +143,35 @@ def test_setup_and_run_parallel_refuse_in_child_process(env, monkeypatch):
         wf.run_parallel("exe", runner=fake_runner)
 
 
+def _input_files(folder):
+    return {p.name: p.read_bytes() for p in Path(folder).iterdir()
+            if not p.name.startswith("output.") and p.name not in ("watout.dat", wfm.MANIFEST_NAME)}
+
+
+def test_setup_updates_a_reused_worker_folder(env):
+    base = env[1]
+    (base / "pcp1.pcp").write_text("old rain\n")
+    old = base / "old.wgn"
+    old.write_text("removed later\n")
+    old.chmod(stat.S_IREAD)                      # the copies are read-only too
+    make_wf(env)
+    (base / "pcp1.pcp").write_text("new rain\n")
+    (base / "tmp1.tmp").write_text("new file\n")
+    old.chmod(stat.S_IWRITE)
+    old.unlink()
+    for folder in make_wf(env).worker_dirs:      # a second project on the same folders
+        assert _input_files(folder) == _input_files(base)
+
+
+def test_setup_leaves_parameter_files_to_the_next_job(env, monkeypatch):
+    wf = make_wf(env)
+    assert all(r.ok for r in wf.run_parallel("exe", param_sets=[REL, REL], runner=fake_runner))
+    copied = []
+    monkeypatch.setattr(wfm, "_copy_over", lambda src, dst: copied.append(Path(dst).name))
+    wf.setup()
+    assert copied == []                          # thousands of files in a large model
+
+
 # ── no compounding / restore ──────────────────────────────────────────
 
 @pytest.mark.parametrize("params, expected", [(REL, 35.0 * 1.1), (ADD, 40.0)])

@@ -16,7 +16,8 @@ def copy_over(src, dst, retries: int = 4) -> None:
     Copy ``src`` over ``dst`` even if ``dst`` is read-only (retry on PermissionError).
 
     The data goes to a temporary file next to ``dst`` and is moved into place with
-    ``os.replace``, so an interrupted copy never leaves a truncated ``dst``.
+    ``os.replace``, so an interrupted copy never leaves a truncated ``dst``. ``dst`` gets the
+    modification time of ``src``: equal size and time mean an unchanged input file.
     """
     dst = Path(dst)
     tmp = dst.with_name(f".{dst.name}.spyswat.tmp")
@@ -26,6 +27,8 @@ def copy_over(src, dst, retries: int = 4) -> None:
             if os.path.exists(dst):
                 os.chmod(dst, stat.S_IREAD | stat.S_IWRITE)
             shutil.copyfile(src, tmp)
+            times = os.stat(src)
+            os.utime(tmp, ns=(times.st_atime_ns, times.st_mtime_ns))
             os.replace(tmp, dst)
             return
         except PermissionError as exc:

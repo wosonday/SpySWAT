@@ -266,6 +266,7 @@ class SWATProject:
             GLUE, ParallelDE, PSOCalibration, DDSCalibration,
         )
         from spyswat.swat_calib.analysis.algorithms.dds import _resolve_seed
+        from spyswat.swat_calib.scenarios.signature import txinout_fingerprint
         from spyswat.swat_calib.calibration import CalibrationManager
         from spyswat.swat_calib.calibration.param_spec import format_params
         from spyswat.swat_calib.calibration.result import (
@@ -317,6 +318,8 @@ class SWATProject:
             results_dir, session, algorithm, metric)
         session_exists = (session_dir / "session.json").exists()
 
+        inputs = txinout_fingerprint(self.txinout.directory)
+
         def _signature():
             """The session signature, built exactly as on creation (decision 8)."""
             return {
@@ -339,6 +342,7 @@ class SWATProject:
                 "options": dict(algorithm_options),
                 "on_failure": algorithm_options.get("on_failure", "raise"),
                 "numpy_version": np.__version__,
+                "txinout_inputs": inputs,
             }
 
         replay = None
@@ -358,7 +362,16 @@ class SWATProject:
             else:
                 seed = _resolve_seed(seed)
             check_param_order(store, param_ranges)
-            store.check_signature(_signature())   # ValueError listing differences
+            signature, stored_inputs = _signature(), (store.signature or {}).get("txinout_inputs")
+            if stored_inputs is None:
+                del signature["txinout_inputs"]
+                logger.warning(f"[Session] {session_dir.name} was written by an older version: cannot verify "
+                               f"that TxtInOut is unchanged")
+            elif stored_inputs != inputs:
+                raise ValueError(
+                    f"TxtInOut changed since session {session_dir.name} was written: use a new session name. If it is "
+                    f"still the same model, delete 'txinout_inputs' from the session.json of that session.")
+            store.check_signature(signature)
             replay = ReplayCursor(store)
             wrapped = RawParamsStore(store)
         else:

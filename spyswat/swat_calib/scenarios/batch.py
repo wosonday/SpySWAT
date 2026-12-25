@@ -454,16 +454,14 @@ class ScenarioBatch:
         rows = {r["job_id"]: r for r in summary.to_dict("records")}
 
         sig_path = res_dir / SIGNATURE_FILE
+        bases = {j.scenario.name: j.scenario.txinout_dir or base_default for j in jobs}
         new_sig = {
             "outputs": {v: r for v, r in outs.items()},
             "metrics": list(metrics),
             "observed": {f"{k[0]}@{int(k[1])}": _series_hash(ser)
                          for k, ser in (observed or {}).items()},
             "scenarios": {j.scenario.name: _scenario_sig(j.scenario) for j in jobs},
-            "scenario_inputs": {name: txinout_fingerprint(directory)
-                                for name, directory in
-                                {j.scenario.name: j.scenario.txinout_dir or base_default
-                                 for j in jobs}.items()},
+            "scenario_inputs": {name: txinout_fingerprint(directory) for name, directory in bases.items()},
             "param_sets": {j.param_set.name: _param_sig(j.param_set) for j in jobs},
         }
         old_sig = None
@@ -472,6 +470,10 @@ class ScenarioBatch:
                 old_sig = json.loads(sig_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 old_sig = None
+        stored_inputs = (old_sig or {}).get("scenario_inputs", {})
+        for name in bases.keys() & stored_inputs.keys():     # up to 0.3.2 input.std, hyd.out... counted as inputs
+            if stored_inputs[name] == txinout_fingerprint(bases[name], _OUTPUT_IGNORE):
+                stored_inputs[name] = new_sig["scenario_inputs"][name]
         diff = self._signature_diff(old_sig, new_sig) if old_sig is not None else []
         if resume and diff:
             raise ValueError(

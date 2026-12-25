@@ -24,6 +24,13 @@ logger = Logger.get_logger(__name__)
 MANIFEST_NAME = ".spyswat_manifest.json"
 # Heavy SWAT outputs that are never copied into / restored in worker folders.
 _OUTPUT_IGNORE = shutil.ignore_patterns("output.*", "watout.dat", MANIFEST_NAME)
+# Every file that SWAT 2012 writes into the folder it runs in (readfile.f, readbsn.f, headout.f, main.f of rev 692 and
+# the names inside the rev 695 program), and the page of SWATProject.fig_viewer().
+_SWAT_WRITTEN = shutil.ignore_patterns(
+    "output*.*", "watout.dat", "input.std", "fin.fin", "chan.deg", "swat.qst", "hyd.out", "hourq.out", "septic.out",
+    "bmp-ri.out", "bmp-sedfil.out", "ebandtemp.out", "monsoon_plt.out", "weather_day.out", "cswat_daily.txt",
+    "cswat_profile.txt", "rch.dat", "hru.dat", "sub.dat", "rsv.dat", "sw_data.out", "sw_output.dat", "fig_viewer.html",
+    MANIFEST_NAME)
 
 # Compatibility aliases for existing callers and spawned workers.
 _copy_over = copy_over
@@ -123,6 +130,32 @@ def _read_manifest(worker_dir: Path) -> Optional[dict]:
         return data if isinstance(data, dict) else None
     except (OSError, ValueError):
         return None
+
+
+def input_stats(directory, ignore=_SWAT_WRITTEN) -> Dict[str, Tuple[int, int]]:
+    """``{name: (size, mtime_ns)}`` of the files directly in ``directory``, without those that ``ignore`` matches."""
+    with os.scandir(directory) as entries:
+        stats = {entry.name: entry.stat() for entry in entries if entry.is_file()}
+    ignored = ignore(str(directory), list(stats))
+    return {name: (stats[name].st_size, stats[name].st_mtime_ns) for name in sorted(stats) if name not in ignored}
+
+
+def _sync_inputs(baseline: TxInOut, worker_dir: Path) -> int:
+    """Give ``worker_dir`` the input files of ``baseline``; return how many files were copied or removed.
+
+    Parameter files that the last job changed are left alone: every job restores them before it starts.
+    """
+    last_exts = (_read_manifest(worker_dir) or {}).get("extensions", [])
+    left_to_job = {f.name for f in _baseline_files(baseline, last_exts)}
+    wanted, present = input_stats(baseline.directory), input_stats(worker_dir)
+    changed = [name for name, stats in wanted.items() if present.get(name) != stats and name not in left_to_job]
+    removed = present.keys() - wanted.keys()
+    for name in changed:
+        _copy_over(Path(baseline.directory) / name, worker_dir / name)
+    for name in removed:
+        os.chmod(worker_dir / name, stat.S_IREAD | stat.S_IWRITE)
+        (worker_dir / name).unlink()
+    return len(changed) + len(removed)
 
 
 def _write_manifest(worker_dir: Path, exts, overlay_names) -> None:
@@ -260,6 +293,7 @@ class WorkingFolderManager:
                        working_dir:  Union[str, Path],
                        n_parallel:   int = 1,
                        param_path:   Optional[Union[str, Path]] = None):
+        self.txinout      = txinout
         self.txinout_dir  = txinout.directory
         self.working_dir  = Path(working_dir)
         self.n_parallel   = n_parallel
@@ -292,7 +326,8 @@ class WorkingFolderManager:
                         )
                     logger.info(f"[Setup] [{i}/{self.n_parallel}] Removed & rebuilding: {dest.name}")
                 else:
-                    logger.info(f"[Setup] [{i}/{self.n_parallel}] Already exists (skip): {dest.name}")
+                    n_changed = _sync_inputs(self.txinout, dest)
+                    logger.info(f"[Setup] [{i}/{self.n_parallel}] Reusing {dest.name}: {n_changed} input(s) updated")
                     self._worker_dirs.append(dest)
                     continue
 
