@@ -28,3 +28,11 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
   91fd66b 706 passed / 5 skipped / 0 failed.
 - Long-term finding: check the settings that make a long run useless before the run.
 - Previous commit: 91fd66b
+
+## 2026-12-26 · Claude Code (Opus 5.6) · merge and audit on main
+- `agy` `gemini-4-hydrogen-high` round 2 at c7f95a2: PASS. Copilot CLI merged the branch at the owner's request: ed40eba. The
+  tree of `main` equals the branch (56a15c6).
+- Full suite on `main`, Windows, Python 3.12, SALib installed → 960 passed / 5 skipped / 0 failed, the two clock tests of
+  `tests/test_scenarios.py` included. Guardrails: 0 violations. Harness lint: 0 errors.
+- The owner approved the push of `main`; no tag, no release.
+- Long-term finding: none

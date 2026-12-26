@@ -1,6 +1,7 @@
 # Report scen-outputs
 
-- Branch: `feat/scen-outputs`, reviewed at `c7f95a2644a680a89847414c779127cb6094574b`; not merged, not pushed.
+- Branch: `feat/scen-outputs`, reviewed at `c7f95a2644a680a89847414c779127cb6094574b`; merged into `main` as `ed40eba` by
+  Copilot CLI at the owner's request. Audit on `main`: 960 passed, 5 skipped, 0 failed.
 - Review: `agy` `gemini-4-hydrogen-high`, rounds 1 (91fd66b) and 2 PASS.
 
 ## What changed
