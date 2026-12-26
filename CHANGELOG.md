@@ -20,10 +20,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `mu`, `mu_star` and `sigma` of `sensitivity(method="morris")` now describe the whole range of each parameter and
   cannot be compared with older results.
 - `sobol_method` needs a SALib that has `SALib.sample.sobol`; the fallback for older versions is gone.
+- `project.scenarios(...)` raises `ValueError` for an unknown variable or yearly print (`IPRINT = 2`) before SWAT
+  starts, and a job fails when the dates in an output file do not fit `file.cio`.
 - Repository only, not part of the package: team workflow harness synced to v4.2 (`harn-5`).
 
 ### Added
 
+- `project.scenarios(...)` extracts `output.sub`, `output.hru` and `output.sed` as well as `output.rch`:
+  `outputs={"rch": {"FLOW_OUTcms": [1]}, "sub": {"WYLD": "all"}}`. `BatchResult.series()` and `to_csv()` take `file=`.
+  The old form for `output.rch` and results of earlier batches still work.
 - `scripts/check_real_project.py` in the repository compares what SpySWAT reads with what SWAT wrote, on a project of
   your own; the screen shows no value and no path; `details.txt` and `swat.log` in its work folder do.
 - `seed` for `morris_salib` and `sobol_method`. It repeats the samples and the confidence intervals.

@@ -55,3 +55,7 @@ Append-only. Correct a mistake by adding a new entry below it. At most 300 words
   (`test_all_jobs_overlap_across_two_bases`, `test_exception_mid_batch_saves_finished_rows_and_resume_skips`); this branch
   changes neither that file nor the scheduler. The first one passed at 624b511.
 - Long-term finding: none
+
+## 2026-12-25 · Claude Code (Opus 5.6) · correction
+- The "New finding" of review round 2 is wrong: SWAT revision 692 never uses format 1001 (i7) of `hruaa.f`. `readfile.f` sets
+  `ipdvas(ii) = ii` when no variable is selected, so the condition `ipdvas(1) > 0` is always true. Monthly `read_hru` is right.

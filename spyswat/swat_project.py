@@ -542,8 +542,10 @@ class SWATProject:
 
     def scenarios(self, scenarios, param_sets, outputs, observed=None,
                   results_dir=None, **options):
-        """Run scenarios x parameter sets (``ScenarioBatch.run``).
+        """Run scenarios x parameter sets in parallel (``ScenarioBatch.run``).
 
+        ``outputs`` is ``{file: {variable: numbers or "all"}}`` with file "rch", "sub", "hru"
+        or "sed"; ``{variable: [reach ids]}`` is short for output.rch.
         ``param_sets`` may mix :class:`ParamSet`, a :class:`CalibrationResult`
         (its best) and the lists returned by ``CalibrationResult.top`` /
         ``CalibrationResult.select``.

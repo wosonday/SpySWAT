@@ -1,6 +1,6 @@
 """
 Run several scenarios (here: four land-use TxtInOut folders + one GCM overlay)
-x several parameter sets in parallel, and export flow / sediment series plus metrics.
+x several parameter sets in parallel, and extract flow, sediment and the water balance plus metrics.
 
 Placeholder Windows paths: edit them before running. The code must stay under
 ``if __name__ == "__main__":`` because Windows spawns the worker processes.
@@ -63,7 +63,10 @@ def main():
     result = project.scenarios(
         scenarios,
         param_sets,
-        outputs={"FLOW_OUTcms": [51, 55, 73], "SED_OUTtons": [51, 57, 77]},
+        outputs={
+            "rch": {"FLOW_OUTcms": [51, 55, 73], "SED_OUTtons": [51, 57, 77]},
+            "sub": {"WYLD": "all", "ET": "all"},      # every subbasin; "hru" and "sed" work the same way
+        },
         observed={("FLOW_OUTcms", 51): obs},
         results_dir=RESULTS_DIR,
         metrics=("nse", "kge", "pbias"),
@@ -77,6 +80,10 @@ def main():
         print("FAILED", r.job_id, r.error)
     result.to_csv("SED_OUTtons", f"{RESULTS_DIR}/sediment_all.csv")
     result.to_csv("FLOW_OUTcms", f"{RESULTS_DIR}/flow_all.csv")
+
+    # Analysis: a table by date with the columns (scenario, param_set, sub), here the mean yearly water yield in mm
+    yearly = result.series("WYLD").resample("YS").sum()
+    print(yearly.mean().unstack("sub").round(1))
 
 
 if __name__ == "__main__":

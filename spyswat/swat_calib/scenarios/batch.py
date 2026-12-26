@@ -14,19 +14,19 @@ import time
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-import numpy as np
 import pandas as pd
 
 from spyswat.logger import Logger
-from spyswat.swat_calib.core import TxInOut, OutputFileManager
+from spyswat.swat_calib.core import TxInOut
 from spyswat.swat_calib.core.workingFolder_manager import (
     WorkerResult, _OUTPUT_IGNORE, _rmtree, _worker_job,
 )
 from spyswat.swat_calib.io import FileCIO
 
 from .model import Job, ParamSet, RunResult, Scenario
+from .outputs import ALL, FILES, Numbers, build_table, normalise_outputs, split_name
 from .scheduler import Scheduler
 from .signature import txinout_fingerprint
 
@@ -64,41 +64,19 @@ def _replace_retry(src: str, dst: str, retries: int = 5) -> None:
 #  Functions executed inside the worker processes (module level: picklable)
 # ══════════════════════════════════════════════════════════════════════
 
-def _prepare_dispatch(worker_dir: str, cio_by_dir: Dict[str, dict]) -> None:
+def _prepare_dispatch(worker_dir: str, cio_by_dir: Dict[str, dict], files: Sequence[str] = ()) -> None:
+    for file in files:      # only output.rch is checked for its age after the run: never read an older job's file
+        Path(worker_dir, f"output.{file}").unlink(missing_ok=True)
     cio = cio_by_dir.get(str(worker_dir))
     if cio:
         FileCIO(TxInOut(worker_dir)).set(**cio)
 
 
-def _build_table(worker_dir: str, outputs: Dict[str, List[int]]) -> pd.DataFrame:
-    """date x '{variable}@{reach}' table; reaches are labelled by the RCH column."""
-    txinout = TxInOut(worker_dir)
-    freq = FileCIO(txinout).get_iprint()
-    dates = FileCIO(txinout).get_date_range_sim(freq)
-    out = OutputFileManager(txinout, use_cache=False)
-    cols: Dict[str, np.ndarray] = {}
-    for variable, reaches in outputs.items():
-        df = out.read_rch(columns=[variable], reach_id=list(reaches))
-        rch = df["RCH"].to_numpy().astype(int)
-        values = df[variable].to_numpy()
-        for r in reaches:
-            v = values[rch == r]
-            if v.size == 0:
-                raise ValueError(f"reach {r} not found in output.rch")
-            if v.size != len(dates):
-                raise ValueError(
-                    f"{variable} at reach {r}: output.rch has {v.size} rows but file.cio "
-                    f"({freq}) implies {len(dates)} dates ({dates[0].date()} .. "
-                    f"{dates[-1].date()})")
-            cols[f"{variable}@{r}"] = v.astype(float)
-    return pd.DataFrame(cols, index=pd.Index(dates, name="date"))
-
-
-def _extract_dispatch(worker_dir: str, jobs: Dict[str, str], outputs: Dict[str, List[int]],
+def _extract_dispatch(worker_dir: str, jobs: Dict[str, str], outputs: Dict[str, Numbers],
                       series_dir: str, observed: Optional[dict],
                       metrics: Tuple[str, ...], cleanup_outputs: bool = True) -> dict:
     job_id, evaluate = jobs[str(worker_dir)]
-    table = _build_table(worker_dir, outputs)
+    table = build_table(worker_dir, outputs)
     fname = f"{job_id}.csv"
     final = os.path.join(series_dir, fname)
     tmp = final + f".{os.getpid()}.tmp"
@@ -192,27 +170,43 @@ class BatchResult:
     failed: List[RunResult] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
-    def series(self, variable: str) -> pd.DataFrame:
-        """Date-indexed table, columns MultiIndex (scenario, param_set, reach)."""
-        frames, keys = [], []
-        prefix = f"{variable}@"
+    def series(self, variable: str, file: Optional[str] = None) -> pd.DataFrame:
+        """Date-indexed table, columns MultiIndex (scenario, param_set, reach | sub | hru).
+
+        ``file`` ("rch", "sub", "hru" or "sed") is only needed when several of the extracted
+        files hold a variable of this name, such as ``ET`` in output.sub and output.hru.
+        """
+        if file is not None and file not in FILES:
+            raise ValueError(f"Unknown output file {file!r}; use one of {', '.join(FILES)}")
+
+        def is_wanted(column: str) -> bool:
+            found_file, found = split_name(column.rpartition("@")[0])
+            return found == variable and file in (None, found_file)
+
+        frames, keys, files = [], [], set()
         for r in self.results:
             if r.status not in ("ok", "skipped") or not r.series_path:
                 continue
-            df = pd.read_csv(r.series_path, index_col="date", parse_dates=True)
+            df = pd.read_csv(r.series_path, index_col="date", parse_dates=True,
+                             usecols=lambda c: c == "date" or is_wanted(c))
             for c in df.columns:
-                if c.startswith(prefix):
-                    frames.append(df[c])
-                    keys.append((r.scenario, r.param_set, int(c[len(prefix):])))
+                name, _, number = c.rpartition("@")
+                files.add(split_name(name)[0])
+                frames.append(df[c])
+                keys.append((r.scenario, r.param_set, int(number)))
         if not frames:
             return pd.DataFrame()
+        if len(files) > 1:
+            raise ValueError(f"{variable!r} was extracted from several output files "
+                             f"({', '.join(sorted(files))}); choose one with file=")
         out = pd.concat(frames, axis=1)
-        out.columns = pd.MultiIndex.from_tuples(keys, names=["scenario", "param_set", "reach"])
+        out.columns = pd.MultiIndex.from_tuples(
+            keys, names=["scenario", "param_set", FILES[files.pop()][2]])
         return out.sort_index()
 
-    def to_csv(self, variable: str, path) -> Path:
-        """Write ``series(variable)`` with flat column names 'scenario|param_set|reach'."""
-        df = self.series(variable)
+    def to_csv(self, variable: str, path, file: Optional[str] = None) -> Path:
+        """Write ``series(variable, file)`` with flat column names 'scenario|param_set|number'."""
+        df = self.series(variable, file)
         df.columns = ["|".join(str(x) for x in c) for c in df.columns]
         df.index.name = "date"
         df.to_csv(path)
@@ -310,23 +304,36 @@ class ScenarioBatch:
                     for name in new_in if name in old_in and old_in[name] != new_in[name]]
         return out
 
-    def _check_observation_steps(self, jobs: List[Job], observed) -> None:
-        """Raise ValueError when an observation step differs from the print step of an
-        evaluated scenario (evaluate=False scenarios are skipped)."""
-        from spyswat.swat_calib.calibration.calib_manager import check_observation_step
-        from spyswat.swat_calib.io import FileCIO
+    def _get_print_steps(self, jobs: List[Job]) -> Dict[str, str]:
+        """{scenario name: print step 'D', 'MS' or 'YS'} from Scenario.cio or file.cio."""
         default_base = str(self.project.txinout.directory)
         freqs: Dict[str, str] = {}
-        for j in jobs:
-            s = j.scenario
-            if s.name in freqs or not s.evaluate:
-                continue
+        for s in {j.scenario.name: j.scenario for j in jobs}.values():
             if s.cio and "IPRINT" in s.cio:
                 if s.cio["IPRINT"] not in _IPRINT_TO_FREQ:
                     raise ValueError(f"Scenario {s.name!r}: IPRINT must be 0, 1 or 2")
                 freqs[s.name] = _IPRINT_TO_FREQ[s.cio["IPRINT"]]
             else:
                 freqs[s.name] = FileCIO(TxInOut(s.txinout_dir or default_base)).get_iprint()
+        return freqs
+
+    def _check_print_steps(self, jobs: List[Job], files: set) -> None:
+        """Raise ValueError when SWAT would print results that the batch cannot read."""
+        default_base = self.project.txinout.directory      # a folder without file.cio fails its own jobs later
+        usable = [j for j in jobs if Path(j.scenario.txinout_dir or default_base, "file.cio").is_file()]
+        for name, freq in self._get_print_steps(usable).items():
+            if freq == "YS":
+                raise ValueError(f"Scenario {name!r} prints yearly results (IPRINT = 2); a batch needs "
+                                 f"IPRINT = 1 (daily) or 0 (monthly)")
+            if freq != "D" and "sed" in files:
+                raise ValueError(f"output.sed can only be read with daily print (IPRINT = 1), not for scenario "
+                                 f"{name!r} ({freq}); output.rch has SED_OUTtons as well")
+
+    def _check_observation_steps(self, jobs: List[Job], observed) -> None:
+        """Raise ValueError when an observation step differs from the print step of an
+        evaluated scenario (evaluate=False scenarios are skipped)."""
+        from spyswat.swat_calib.calibration.calib_manager import check_observation_step
+        freqs = self._get_print_steps([j for j in jobs if j.scenario.evaluate])
         for s_name, freq in freqs.items():
             for key, ser in observed.items():
                 try:  # boundary: orchestration
@@ -371,7 +378,7 @@ class ScenarioBatch:
 
     def run(self, scenarios: Sequence[Scenario], param_sets: Sequence[ParamSet], *,
             pairs: Optional[Sequence[Tuple[str, str]]] = None,
-            outputs: Dict[str, Sequence[int]],
+            outputs: Dict[str, Union[Sequence[int], str, Dict[str, Union[Sequence[int], str]]]],
             observed: Optional[Dict[Tuple[str, int], pd.Series]] = None,
             metrics: Sequence[str] = ("nse", "kge", "pbias"),
             resume: bool = True, timeout_s: Optional[float] = None,
@@ -379,9 +386,12 @@ class ScenarioBatch:
             cleanup_outputs: bool = True) -> BatchResult:
         """
         Args:
-            outputs:  {variable: [reach ids]} read from output.rch.
+            outputs:  {file: {variable: numbers}} with file "rch", "sub", "hru" or "sed" and
+                      the numbers of the reaches, subbasins or HRUs, or "all".
+                      {variable: [reach ids]} is short for output.rch. output.sed needs
+                      daily print. Unknown names raise before any job runs.
             observed: {(variable, reach): Series with a DatetimeIndex}; metrics are only
-                      computed for these (each must also be in ``outputs``).
+                      computed for these (each must also be in ``outputs`` for output.rch).
             pairs:    explicit [(scenario_name, param_set_name)]; default = full product.
                       Their time step (daily / monthly) must match every scenario's print
                       step, else ValueError before any job runs (only scenarios with
@@ -410,21 +420,16 @@ class ScenarioBatch:
                 "code under  if __name__ == \"__main__\":  so spawned workers do not re-run it.")
         jobs = self._plan(scenarios, param_sets, pairs)
 
-        outs: Dict[str, List[int]] = {}
-        for var, reaches in outputs.items():
-            rl = [int(r) for r in ([reaches] if isinstance(reaches, (int, np.integer))
-                                   else reaches)]
-            outs[var] = list(dict.fromkeys(rl))
-            if not outs[var]:
-                raise ValueError(f"No reaches given for output {var!r}")
-        if not outs:
-            raise ValueError("outputs must name at least one variable")
+        outs = normalise_outputs(outputs)
+        files = {split_name(name)[0] for name in outs}
+        self._check_print_steps(jobs, files)
         obs_payload: Optional[dict] = None
         if observed:
             obs_payload = {}
             for (var, reach), ser in observed.items():
-                if var not in outs or int(reach) not in outs[var]:
-                    raise ValueError(f"observed key {(var, reach)!r} is not in outputs")
+                numbers = outs.get(var, []) if split_name(var)[0] == "rch" else []
+                if numbers != ALL and int(reach) not in numbers:
+                    raise ValueError(f"observed key {(var, reach)!r} is not in the outputs of output.rch")
                 if not isinstance(ser.index, pd.DatetimeIndex):
                     raise ValueError(f"observed {(var, reach)!r} needs a DatetimeIndex")
                 obs_payload[(var, int(reach))] = (ser.index.to_numpy(),
@@ -456,7 +461,7 @@ class ScenarioBatch:
         sig_path = res_dir / SIGNATURE_FILE
         bases = {j.scenario.name: j.scenario.txinout_dir or base_default for j in jobs}
         new_sig = {
-            "outputs": {v: r for v, r in outs.items()},
+            "outputs": outs,
             "metrics": list(metrics),
             "observed": {f"{k[0]}@{int(k[1])}": _series_hash(ser)
                          for k, ser in (observed or {}).items()},
@@ -658,7 +663,8 @@ class ScenarioBatch:
                         metrics=tuple(metrics), cleanup_outputs=cleanup_outputs)
                     prepare = partial(
                         _prepare_dispatch,
-                        cio_by_dir={slot_dir: j.scenario.cio} if j.scenario.cio else {})
+                        cio_by_dir={slot_dir: j.scenario.cio} if j.scenario.cio else {},
+                        files=sorted(files - {"rch"}))
                     fut = executor.submit(
                         _seed_and_run, slot_dir, base, reseed, str(swat_exe),
                         j.param_set.updates, param_file, overlay, prepare, extract,

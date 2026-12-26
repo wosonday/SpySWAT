@@ -424,7 +424,8 @@ signature (.signature.json)  → resume=True mà cấu hình hoặc dấu vân t
   - Slot rảnh nhận việc tiếp theo: ưu tiên việc cùng base TxtInOut hiện tại (không chép lại),
     nếu không có thì lấy việc đầu hàng đợi và reseed (xóa slot, copytree lại base trong worker)
   - _seed_and_run → _worker_job: chép overlays từ weather_dir, prepare=_prepare_dispatch
-    (FileCIO.set(**cio)), chạy SWAT, extract=_extract_dispatch (bảng date × "{biến}@{reach}" → CSV,
+    (FileCIO.set(**cio)), chạy SWAT, extract=_extract_dispatch (bảng date × "{biến}@{reach}" → CSV; output.sub/.hru/.sed
+    ghi là "sub.{biến}@{số}", đọc bằng scenarios/outputs.py,
     tính metric)
   - Lưu metrics.csv rồi summary.csv theo thứ tự kế hoạch sau mỗi n_parallel kết quả hoặc mỗi 10 s,
     và luôn lưu khi thoát (kể cả KeyboardInterrupt / ngoại lệ, rồi ném lại lỗi)

@@ -656,7 +656,11 @@ if __name__ == "__main__":
     res = project.scenarios(
         scenarios,
         param_sets,                       # also accepts res.top(10), res.select(...), or a CalibrationResult
-        outputs     = {"FLOW_OUTcms": [51, 55], "SED_OUTtons": [51]},
+        outputs     = {
+            "rch": {"FLOW_OUTcms": [51, 55], "SED_OUTtons": [51]},
+            "sub": {"WYLD": "all"},           # every subbasin
+            "hru": {"ET": [1, 2, 3]},         # these HRUs
+        },
         observed    = {("FLOW_OUTcms", 51): obs},
         results_dir = "D:/SWAT/results",
         metrics     = ("nse", "kge", "pbias"),
@@ -666,6 +670,7 @@ if __name__ == "__main__":
     print(res.summary)      # job_id, scenario, param_set, status, error, duration_s, ...
     print(res.metrics)      # job_id, scenario, param_set, variable, reach, metric, value
     res.to_csv("FLOW_OUTcms", "D:/SWAT/results/flow_all.csv")
+    res.series("WYLD").resample("YS").sum()   # date x (scenario, param_set, sub)
 ```
 
 | Option | Meaning |
@@ -674,6 +679,8 @@ if __name__ == "__main__":
 | `Scenario(weather_dir=...)` | Files copied by name over the base TxtInOut (must already be in SWAT format) |
 | `Scenario(cio={...})` | `file.cio` override: `NBYR`, `IYR`, `IDAF`, `IDAL`, `IPRINT`, `NYSKIP` |
 | `Scenario(evaluate=False)` | Future / GCM run: series written, no metrics, no observation-step check |
+| `outputs={file: {variable: numbers}}` | `file` is `"rch"`, `"sub"`, `"hru"` or `"sed"` (daily print only); numbers of reaches, subbasins or HRUs, or `"all"`. `{"FLOW_OUTcms": [1]}` is short for `"rch"`. Metrics use `"rch"` only. Daily tables of all HRUs are large, and every parallel stream needs two to three times the size of the file in memory while it reads |
+| `series(variable, file=None)` | Table by date. `file` is needed only when several extracted files hold the name, such as `ET` in `"sub"` and `"hru"` |
 | `resume=True` | Skip finished jobs; raises if outputs, metrics, observations, a definition, or a scenario's TxtInOut input files changed |
 
 All jobs run on a single process pool across at most `n_parallel` worker folders (`_scenario_batch/TxInOut1..N`): as soon as a slot finishes, it takes the next pending job (preferring the same base TxtInOut before re-copying another base). Results are saved to `metrics.csv` and `summary.csv` as jobs finish and on any exit (including `KeyboardInterrupt`). A failed job, unreadable `weather_dir`, bad base TxtInOut, or broken worker pool marks only the affected jobs `status="failed"` and `run()` still returns, so `resume=True` can re-run them. Names may use letters, digits, `.`, `_`, `-` but not `__`. Full example: `docs/sample_run_scenarios.py`.
